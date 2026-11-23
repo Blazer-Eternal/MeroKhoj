@@ -49,7 +49,9 @@ class InterviewPracticeRepository {
     const sequelize = getSequelize();
     const transaction = await sequelize.transaction();
     try {
-      const [sessionRows] = await sequelize.query(
+      // QueryTypes.SELECT resolves straight to the row array — no
+      // [rows, metadata] tuple to unwrap.
+      const rows = (await sequelize.query(
         `INSERT INTO interview_practice_sessions (user_id, job_title, industry, skills, question_count)
          VALUES (:userId, :jobTitle, :industry, :skills::jsonb, :questionCount)
          RETURNING id, user_id, job_title, industry, skills, question_count, created_at, updated_at`,
@@ -64,8 +66,9 @@ class InterviewPracticeRepository {
           type: 'SELECT' as const,
           transaction,
         },
-      );
-      const session = (sessionRows as IInterviewSessionRow[])[0];
+      )) as IInterviewSessionRow[];
+      const session = rows[0];
+      if (!session) throw new Error('interview session insert returned no row');
 
       if (input.questions.length > 0) {
         const values = input.questions.map((question, index) => ({

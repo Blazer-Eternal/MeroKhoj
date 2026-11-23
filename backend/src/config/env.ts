@@ -118,16 +118,19 @@ export const env = {
   },
 
   ai: {
-    // OpenAI-compatible provider. An empty key disables every generative
+    // Google Gemini (AI Studio) provider. An empty key disables every generative
     // feature with a clear 503 (AI_NOT_CONFIGURED); semantic search degrades
     // to keyword ranking instead of failing.
-    apiKey: optional('OPENAI_API_KEY', ''),
-    baseUrl: optional('OPENAI_BASE_URL', 'https://api.openai.com/v1').replace(/\/+$/, ''),
-    chatModel: optional('OPENAI_CHAT_MODEL', 'gpt-4o-mini'),
-    embeddingModel: optional('OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small'),
-    embeddingDimensions: optionalInt('OPENAI_EMBEDDING_DIMENSIONS', 1536),
-    timeoutMs: optionalInt('OPENAI_TIMEOUT_MS', 30000),
-    maxTokens: optionalInt('OPENAI_MAX_TOKENS', 2048),
+    apiKey: optional('GEMINI_API_KEY', ''),
+    baseUrl: optional('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta').replace(
+      /\/+$/,
+      '',
+    ),
+    chatModel: optional('GEMINI_CHAT_MODEL', 'gemini-3.5-flash-lite'),
+    embeddingModel: optional('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
+    embeddingDimensions: optionalInt('GEMINI_EMBEDDING_DIMENSIONS', 768),
+    timeoutMs: optionalInt('GEMINI_TIMEOUT_MS', 30000),
+    maxTokens: optionalInt('GEMINI_MAX_TOKENS', 2048),
   },
 
   payment: {

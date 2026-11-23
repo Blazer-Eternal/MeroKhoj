@@ -18,7 +18,7 @@ import { assertPublishAllowed } from '../payment/entitlementServices';
 import { getRecommendedJobs } from '../algorithms/recommendation/jobRecommendationService';
 import { notifyInstantAlerts } from '../algorithms/recommendation/smartJobAlertService';
 // Phase 2: keep semantic-search embeddings fresh on job writes (no-op
-// without OPENAI_API_KEY; failures never block the employer's request).
+// without GEMINI_API_KEY; failures never block the employer's request).
 import { scheduleJobEmbed } from '../ai/semantic-search/jobEmbeddingService';
 import { IAuthUser } from '../../interfaces';
 

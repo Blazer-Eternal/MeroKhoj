@@ -13,7 +13,7 @@
  *   6. AI interview prep           (question/feedback normalisation; live)
  *   7. AI semantic search          (intent parser + cosine + keyword mode)
  *
- * Generative paths are asserted in BOTH modes: without OPENAI_API_KEY every
+ * Generative paths are asserted in BOTH modes: without GEMINI_API_KEY every
  * endpoint must answer 503 AI_NOT_CONFIGURED (never a 500), and the
  * LLM-dependent sections run only when the key is present.
  *
@@ -300,7 +300,7 @@ const main = async (): Promise<void> => {
   initializeModels();
 
   const keyed = isAIConfigured();
-  info(`OPENAI_API_KEY: ${keyed ? 'configured (live sections ON)' : 'not set (offline mode)'}`);
+  info(`GEMINI_API_KEY: ${keyed ? 'configured (live sections ON)' : 'not set (offline mode)'}`);
 
   const seeker = await login('aarav.sharma@example.com', 'Demo@12345');
   const employer = await login('anil.shrestha@himalayantech.com', 'Demo@12345');
@@ -612,18 +612,24 @@ const main = async (): Promise<void> => {
     const badSession = await get('/ai/interview/sessions/00000000-0000-4000-8000-000000000999', seeker.token);
     check('unknown session → 404', badSession.status === 404, String(badSession.status));
 
-    // Generative endpoints: 503 offline, 201 when keyed.
-    const cases: Array<{ label: string; run: () => Promise<IHttpResponse> }> = [
-      { label: 'resume parse', run: () => post('/ai/resume/parse', seeker.token, { text: SAMPLE_RESUME }) },
-      { label: 'resume improve', run: () => post('/ai/resume/improve', seeker.token, { text: SAMPLE_RESUME }) },
-      { label: 'jd generate', run: () => post('/ai/job-descriptions/generate', seeker.token, { title: 'Frontend Developer', tone: 'NEUTRAL' }) },
-      { label: 'career chat', run: () => post('/ai/career-assistant/message', seeker.token, { message: 'Which career path suits a React developer?' }) },
-      { label: 'interview session', run: () => post('/ai/interview/sessions', seeker.token, { job_title: 'Frontend Developer', question_count: 3 }) },
+    // Generative endpoints: 503 offline, keyed status when configured.
+    // Read-only transforms (resume improve) answer 200; endpoints that
+    // persist an artifact (session, message) or mint one answer 201.
+    const cases: Array<{ label: string; expected: number; run: () => Promise<IHttpResponse> }> = [
+      { label: 'resume parse', expected: 201, run: () => post('/ai/resume/parse', seeker.token, { text: SAMPLE_RESUME }) },
+      { label: 'resume improve', expected: 200, run: () => post('/ai/resume/improve', seeker.token, { text: SAMPLE_RESUME }) },
+      { label: 'jd generate', expected: 201, run: () => post('/ai/job-descriptions/generate', seeker.token, { title: 'Frontend Developer', tone: 'NEUTRAL' }) },
+      { label: 'career chat', expected: 201, run: () => post('/ai/career-assistant/message', seeker.token, { message: 'Which career path suits a React developer?' }) },
+      { label: 'interview session', expected: 201, run: () => post('/ai/interview/sessions', seeker.token, { job_title: 'Frontend Developer', question_count: 3 }) },
     ];
     for (const testCase of cases) {
       const response = await testCase.run();
       if (keyed) {
-        check(`${testCase.label}: keyed → 201`, response.status === 201, `${response.status} ${errorInfo(response.body)}`);
+        check(
+          `${testCase.label}: keyed → ${testCase.expected}`,
+          response.status === testCase.expected,
+          `${response.status} ${errorInfo(response.body)}`,
+        );
         // The keyed interview case creates a real session — remove it now so
         // this section leaves no residue (chat history is cleared later).
         if (testCase.label === 'interview session' && response.status === 201) {
@@ -846,7 +852,7 @@ const main = async (): Promise<void> => {
   }
 
   // =========================================================================
-  section('14. LIVE: generative paths (requires OPENAI_API_KEY)');
+  section('14. LIVE: generative paths (requires GEMINI_API_KEY)');
   // =========================================================================
   if (keyed) {
     // 1+2. Resume parse + improve
@@ -972,7 +978,9 @@ const main = async (): Promise<void> => {
 
     // 7. Semantic search in SEMANTIC mode
     try {
-      const semantic = await searchJobsSemantic({ query: 'remote frontend developer', limit: 5 });
+      // No "remote" here on purpose: the fixture corpus has no remote
+      // postings, and the hard remote filter would legitimately return 0.
+      const semantic = await searchJobsSemantic({ query: 'frontend developer', limit: 5 });
       check('live semantic: mode SEMANTIC', semantic.mode === 'SEMANTIC', semantic.mode);
       check('live semantic: matches returned', semantic.matches.length >= 1, String(semantic.matches.length));
       check('live semantic: scores 0-100', semantic.matches.every((m) => m.match_score >= 0 && m.match_score <= 100));
@@ -989,7 +997,7 @@ const main = async (): Promise<void> => {
       check('live HTTP parse ran', false, (error as Error).message);
     }
   } else {
-    info('SKIPPED — add OPENAI_API_KEY to .env.local to run the live LLM sections');
+    info('SKIPPED — add GEMINI_API_KEY to .env.local to run the live LLM sections');
   }
 };
 

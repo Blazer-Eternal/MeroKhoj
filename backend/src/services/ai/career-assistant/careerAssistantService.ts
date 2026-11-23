@@ -6,7 +6,7 @@ import {
   jobseekerProfileSkillRepository,
 } from '../../../repositories';
 import { requireAI } from '../shared/aiConfig';
-import { chatText } from '../shared/openaiClient';
+import { chatText } from '../shared/geminiClient';
 
 /**
  * AI career assistant (Phase 2, feature 4).

@@ -4,7 +4,7 @@
  */
 export * from './shared/aiConfig';
 export * from './shared/jsonFromText';
-export * from './shared/openaiClient';
+export * from './shared/geminiClient';
 export * from './shared/textExtract';
 export * from './shared/coerce';
 export * from './resume';

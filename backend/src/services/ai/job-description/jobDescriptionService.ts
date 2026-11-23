@@ -1,7 +1,7 @@
 import { AppError } from '../../../utils';
 import { IJobDescriptionDraft, JDTone, JD_TONES } from '../../../interfaces';
 import { requireAI } from '../shared/aiConfig';
-import { chatJSON } from '../shared/openaiClient';
+import { chatJSON } from '../shared/geminiClient';
 import { asString, asStringArray } from '../shared/coerce';
 
 /**

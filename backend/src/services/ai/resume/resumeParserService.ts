@@ -17,7 +17,7 @@ import {
 } from '../../../repositories';
 import { EmploymentType } from '../../../enums';
 import { requireAI } from '../shared/aiConfig';
-import { chatJSON } from '../shared/openaiClient';
+import { chatJSON } from '../shared/geminiClient';
 import { asObjectArray, asString, asStringArray, parseLooseDate } from '../shared/coerce';
 import { extractResumeText } from '../shared/textExtract';
 

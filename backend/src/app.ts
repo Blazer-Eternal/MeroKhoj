@@ -41,7 +41,7 @@ export const createApp = (): Application => {
   app.use(cors(corsOptions));
 
   // Request logging (skip in test to keep output clean).
-  // An external OpenAI-compatible probe polls this port for /v1/models and
+  // An external model probe polls this port for /v1/models and
   // /health; those lines are not app traffic and only clutter the console.
   // Use originalUrl: Express strips req.url for mounted handlers (/health),
   // so req.path would be wrong by the time morgan logs on response finish.

@@ -2,7 +2,7 @@ import { env } from '../../../config';
 import { IJob } from '../../../interfaces';
 import { jobEmbeddingRepository, jobRepository, jobSkillRepository } from '../../../repositories';
 import { isAIConfigured } from '../shared/aiConfig';
-import { embed } from '../shared/openaiClient';
+import { embed } from '../shared/geminiClient';
 import { buildJobSearchText } from './semanticSearchService';
 
 /**
@@ -13,7 +13,7 @@ import { buildJobSearchText } from './semanticSearchService';
  *     jobServices — failures are logged, never block the employer);
  *   - on demand by `npm run embed:jobs` (backfill after adding the key).
  *
- * With no OPENAI_API_KEY everything here is a no-op so the platform runs
+ * With no GEMINI_API_KEY everything here is a no-op so the platform runs
  * exactly as before; semantic search then serves KEYWORD mode.
  */
 

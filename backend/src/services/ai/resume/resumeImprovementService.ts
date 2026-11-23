@@ -1,7 +1,7 @@
 import { AppError } from '../../../utils';
 import { IResumeSuggestion, ResumeImprovementArea } from '../../../interfaces';
 import { requireAI } from '../shared/aiConfig';
-import { chatJSON } from '../shared/openaiClient';
+import { chatJSON } from '../shared/geminiClient';
 import { asObjectArray, asString } from '../shared/coerce';
 
 /**

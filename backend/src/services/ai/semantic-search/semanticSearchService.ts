@@ -7,7 +7,7 @@ import {
 import { IJob } from '../../../interfaces';
 import { jobRepository, jobSkillRepository, jobEmbeddingRepository } from '../../../repositories';
 import { isAIConfigured } from '../shared/aiConfig';
-import { embed } from '../shared/openaiClient';
+import { embed } from '../shared/geminiClient';
 import { cosineSimilarity, normalizeSimilarity } from './cosine';
 import { parseSearchIntent } from './intentParser';
 
@@ -15,7 +15,7 @@ import { parseSearchIntent } from './intentParser';
  * AI semantic job search (Phase 2, feature 7).
  *
  * Two modes, chosen automatically:
- *   - SEMANTIC (OPENAI_API_KEY set): the query is embedded and ranked
+ *   - SEMANTIC (GEMINI_API_KEY set): the query is embedded and ranked
  *     against stored job embeddings by cosine similarity, stretched to 0-100.
  *   - KEYWORD (no key, or no embeddings yet): deterministic token-overlap
  *     ranking so search always works — degraded, never broken.

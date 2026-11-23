@@ -3,7 +3,7 @@
 /**
  * Shared helpers for the Phase 2 AI screens — one place for the
  * "AI is not configured" signal so every page degrades the same way
- * (backend answers 503 AI_NOT_CONFIGURED without an OPENAI_API_KEY).
+ * (backend answers 503 AI_NOT_CONFIGURED without a GEMINI_API_KEY).
  */
 import { ApiRequestError } from '@/services/api-client';
 
@@ -28,7 +28,7 @@ export function AiOffNotice({ className = '' }: { className?: string }) {
     <div
       className={`rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 ${className}`}
     >
-      AI is not enabled on this server yet. Once an OpenAI API key is added to
+      AI is not enabled on this server yet. Once a Gemini API key is added to
       the backend, this feature starts working with no further setup.
     </div>
   );

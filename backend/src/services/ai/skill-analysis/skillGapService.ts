@@ -24,7 +24,7 @@ import {
  * Targets: REQUIRED 80, PREFERRED 60.
  *
  * Learning tips come from a static library — the endpoint works without an
- * OPENAI_API_KEY (`ai_configured: false` flags the degraded mode).
+ * GEMINI_API_KEY (`ai_configured: false` flags the degraded mode).
  */
 
 const HELD_BASE = 75;
