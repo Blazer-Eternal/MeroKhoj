@@ -505,14 +505,17 @@ const main = async (): Promise<void> => {
     check('React fully matched (75+15+10=100)', byName.get('React')?.current_level === 100, String(byName.get('React')?.current_level));
     check('React target 80 (REQUIRED)', byName.get('React')?.target_level === 80);
     check('React gap 0', byName.get('React')?.gap === 0);
-    check('TypeScript matched (75+10=85)', byName.get('TypeScript')?.current_level === 85, String(byName.get('TypeScript')?.current_level));
+    // TypeScript is NOT held (JavaScript ≠ TypeScript) and shares no
+    // lexical overlap → 0, missing at the REQUIRED target of 80.
+    check('TypeScript not held → 0', byName.get('TypeScript')?.current_level === 0, String(byName.get('TypeScript')?.current_level));
+    check('TypeScript missing, gap 80', byName.get('TypeScript')?.status === 'MISSING' && byName.get('TypeScript')?.gap === 80, String(byName.get('TypeScript')?.gap));
     check('Docker missing at 0 (no lexical relation)', byName.get('Docker')?.current_level === 0, String(byName.get('Docker')?.current_level));
     check('Docker target 60 (PREFERRED)', byName.get('Docker')?.target_level === 60);
     check('Docker gap 60', byName.get('Docker')?.gap === 60);
-    check('total gap = 120', report.total_gap === 120, String(report.total_gap));
-    check('average gap = 30', report.average_gap === 30, String(report.average_gap));
-    check('critical gaps = the two missing', report.critical_gaps.length === 2, String(report.critical_gaps.length));
-    check('strengths = React + TypeScript', report.strengths.length === 2, String(report.strengths.length));
+    check('total gap = 200', report.total_gap === 200, String(report.total_gap));
+    check('average gap = 50', report.average_gap === 50, String(report.average_gap));
+    check('critical gaps = the three missing', report.critical_gaps.length === 3, String(report.critical_gaps.length));
+    check('strengths = React only', report.strengths.length === 1, String(report.strengths.length));
     check('match score carried through', report.match_score === 84);
     check('ai_configured false offline', report.ai_configured === false);
     check('items sorted by gap desc', report.items[0].gap >= report.items[1].gap);

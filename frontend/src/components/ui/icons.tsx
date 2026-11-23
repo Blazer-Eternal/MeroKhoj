@@ -29,6 +29,11 @@ export type NavIconName =
   | 'package'
   | 'list'
   | 'bulb'
+  | 'scan'
+  | 'search'
+  | 'chat'
+  | 'target'
+  | 'mic'
   | 'close'
   | 'logout';
 
@@ -154,6 +159,36 @@ const PATHS: Record<NavIconName, ReactNode> = {
     <>
       <path d="M9.5 18.5h5M10.5 21.5h3" />
       <path d="M12 2.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 2.5z" />
+    </>
+  ),
+  scan: (
+    <>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M7 12h10" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  chat: (
+    <>
+      <path d="M20 12c0 3.9-3.6 7-8 7-1.1 0-2.2-.2-3.1-.6L4 20l1.3-3.4C4.5 15.4 4 13.8 4 12c0-3.9 3.6-7 8-7s8 3.1 8 7z" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,

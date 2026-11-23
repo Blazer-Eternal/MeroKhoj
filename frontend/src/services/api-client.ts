@@ -262,6 +262,58 @@ export const apiPut = <T>(path: string, body?: unknown, options?: Omit<RequestOp
 export const apiDelete = <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T> =>
   apiRequest<T>(path, { ...options, method: 'DELETE' });
 
+/**
+ * Multipart file upload (AI resume parse) — the JSON helpers above always
+ * serialise the body, so FormData needs its own path. Same auth, single-flight
+ * refresh and envelope unwrapping as `apiRequest`; the browser sets the
+ * multipart Content-Type (boundary) itself.
+ */
+export async function apiUpload<T>(path: string, file: File, fieldName = 'file'): Promise<T> {
+  const attempt = async (retried: boolean): Promise<T> => {
+    const form = new FormData();
+    form.append(fieldName, file);
+
+    const headers: Record<string, string> = {};
+    const token = getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    let res: Response;
+    try {
+      res = await fetch(`${BASE_URL}${path}`, {
+        method: 'POST',
+        headers,
+        body: form,
+        cache: 'no-store',
+      });
+    } catch {
+      throw new ApiRequestError('Cannot reach the server. Please try again shortly.', 'NETWORK');
+    }
+
+    if (res.status === 401 && !retried && getRefreshToken()) {
+      const refreshed = await refreshTokens();
+      if (refreshed) return attempt(true);
+    }
+
+    let json: Envelope<T>;
+    try {
+      json = (await res.json()) as Envelope<T>;
+    } catch {
+      throw new ApiRequestError(`Unexpected response (${res.status})`, 'BAD_RESPONSE', res.status);
+    }
+
+    if (!res.ok || json.success === false) {
+      throw new ApiRequestError(
+        json.error?.message ?? `Request failed (${res.status})`,
+        json.error?.code ?? `HTTP_${res.status}`,
+        res.status,
+      );
+    }
+    return json.data;
+  };
+
+  return attempt(false);
+}
+
 /** Clear both tokens (used by logout / hard auth failures). */
 export const clearTokens = (): void => {
   deleteCookie(ACCESS_TOKEN_COOKIE);

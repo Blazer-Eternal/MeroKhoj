@@ -73,9 +73,13 @@ class JobEmbeddingRepository {
     const map = new Map<string, number[]>();
     if (jobIds.length === 0) return map;
 
+    // Serialise the id list as a Postgres uuid[] literal: sequelize's
+    // `replacements` would otherwise quote the whole JS array as one string
+    // and ANY() fails with "malformed array literal".
+    const idLiteral = `{${jobIds.join(',')}}`;
     const rows = (await getSequelize().query(
-      `SELECT job_id, embedding FROM job_embeddings WHERE job_id = ANY(:jobIds)`,
-      { replacements: { jobIds }, type: 'SELECT' as const },
+      `SELECT job_id, embedding FROM job_embeddings WHERE job_id = ANY(:jobIds::uuid[])`,
+      { replacements: { jobIds: idLiteral }, type: 'SELECT' as const },
     )) as Array<{ job_id: string; embedding: unknown }>;
 
     for (const row of rows) map.set(row.job_id, parseRealArray(row.embedding));

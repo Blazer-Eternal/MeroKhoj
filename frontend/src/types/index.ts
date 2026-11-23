@@ -598,3 +598,176 @@ export interface AdminDashboard {
     company_name: string | null;
   }>;
 }
+
+// ---- Phase 2 AI features -------------------------------------------------
+// Mirrors backend/src/interfaces/ai/aiInterface.ts — keep in sync.
+
+/** Structured payload the AI resume parser extracts from a CV. */
+export interface ParsedResumeEducation {
+  institution: string;
+  degree: string;
+  field_of_study: string | null;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+export interface ParsedResumeExperience {
+  company_name: string;
+  job_title: string;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+  description: string | null;
+}
+
+export interface ParsedResume {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  country: string | null;
+  headline: string | null;
+  summary: string | null;
+  education: ParsedResumeEducation[];
+  experience: ParsedResumeExperience[];
+  skills: string[];
+  certifications: string[];
+}
+
+/** What applying a parsed payload changed on the profile. */
+export interface ApplyResumeResult {
+  profile_fields_updated: string[];
+  skills_added: string[];
+  skills_unmatched: string[];
+  educations_added: number;
+  experiences_added: number;
+}
+
+export type ResumeImprovementArea =
+  | 'summary'
+  | 'experience'
+  | 'skills'
+  | 'grammar'
+  | 'formatting';
+
+export interface ResumeSuggestion {
+  area: ResumeImprovementArea;
+  original: string;
+  suggestion: string;
+  reason: string;
+}
+
+export type JdTone = 'NEUTRAL' | 'FORMAL' | 'FUNNY' | 'ACADEMIC' | 'EXCITING';
+
+export const JD_TONES: JdTone[] = ['NEUTRAL', 'FORMAL', 'FUNNY', 'ACADEMIC', 'EXCITING'];
+
+export interface JobDescriptionDraft {
+  tone: JdTone;
+  overview: string;
+  responsibilities: string[];
+  required_qualifications: string[];
+  required_skills: string[];
+  experience_requirements: string;
+}
+
+export type CareerQuickAction =
+  | 'CAREER_STRATEGY'
+  | 'RESUME_REVIEW'
+  | 'INTERVIEW_PREP'
+  | 'SKILL_ANALYSIS'
+  | 'DISCOVER_JOBS';
+
+export interface CareerChatReply {
+  reply: string;
+  quick_action: CareerQuickAction | null;
+}
+
+export interface CareerChatTurn {
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+export type SkillGapStatus = 'MATCHED' | 'MISSING';
+
+export interface SkillGapItem {
+  skill_id: string | null;
+  skill: string;
+  importance: 'REQUIRED' | 'PREFERRED';
+  status: SkillGapStatus;
+  current_level: number;
+  target_level: number;
+  gap: number;
+  learning_tip: string;
+}
+
+export interface SkillGapReport {
+  job_id: string;
+  job_title: string;
+  total_gap: number;
+  average_gap: number;
+  critical_gaps: SkillGapItem[];
+  strengths: SkillGapItem[];
+  items: SkillGapItem[];
+  match_score: number | null;
+  ai_configured: boolean;
+}
+
+export interface AnswerBreakdown {
+  relevance: number;
+  structure: number;
+  specificity: number;
+  communication: number;
+}
+
+export interface AnswerFeedback {
+  score: number;
+  breakdown: AnswerBreakdown;
+  strengths: string[];
+  improvements: string[];
+  insight: string;
+}
+
+export interface PracticeQuestion {
+  id?: string;
+  sort_order?: number;
+  category: string;
+  question: string;
+  answer?: string | null;
+  score?: number | null;
+  feedback?: AnswerFeedback | null;
+  answered_at?: string | null;
+}
+
+export interface PracticeSession {
+  id?: string;
+  job_title: string;
+  industry: string | null;
+  skills: string[];
+  question_count: number;
+  questions: PracticeQuestion[];
+  created_at?: string;
+}
+
+export interface SearchIntent {
+  keywords: string[];
+  employment_type: string | null;
+  experience_level: string | null;
+  salary_min: number | null;
+  remote_only: boolean;
+  posted_within_days: number | null;
+}
+
+export type SemanticSearchMode = 'SEMANTIC' | 'KEYWORD';
+
+export interface SemanticMatch {
+  job_id: string;
+  match_score: number;
+  why: string;
+}
+
+export interface SemanticSearchResult {
+  mode: SemanticSearchMode;
+  intent: SearchIntent;
+  matches: SemanticMatch[];
+}

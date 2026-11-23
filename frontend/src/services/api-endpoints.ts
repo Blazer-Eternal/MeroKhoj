@@ -161,6 +161,30 @@ export const endpoints = {
     create: '/invoices', // admin
   },
 
+  // ---- Phase 2 AI features ----------------------------------------------
+  ai: {
+    // Resume (jobseeker)
+    parseResume: '/ai/resume/parse',
+    parseResumeFile: '/ai/resume/parse/file', // multipart, field "file"
+    applyResume: '/ai/resume/apply',
+    improveResume: '/ai/resume/improve',
+    // Job description generator (employer)
+    jdGenerate: '/ai/job-descriptions/generate',
+    jdImprove: '/ai/job-descriptions/improve',
+    // Career assistant (jobseeker chat)
+    chat: '/ai/career-assistant/message',
+    chatHistory: '/ai/career-assistant/history',
+    // Skill gap analysis (jobseeker)
+    skillGap: '/ai/skill-gap',
+    // Interview preparation (jobseeker)
+    interviewSessions: '/ai/interview/sessions',
+    interviewSession: (id: string) => `/ai/interview/sessions/${id}`,
+    interviewAnswer: (sessionId: string, questionId: string) =>
+      `/ai/interview/sessions/${sessionId}/questions/${questionId}/answer`,
+    // Semantic job search (public)
+    semanticSearch: '/jobs/semantic',
+  },
+
   // ---- dashboards --------------------------------------------------------
   dashboard: {
     employer: '/dashboard/employer',
