@@ -116,6 +116,7 @@ const toCandidateRow = (
   const { name, email } = displayName(candidate.profile.user);
   return {
     user_id: candidate.profile.user_id,
+    profile_id: candidate.profile.id,
     name,
     email,
     headline: candidate.profile.headline,

@@ -549,6 +549,13 @@ const main = async (): Promise<void> => {
     const published = await jobRepository.findPublishedMatching({});
     check('published jobs available', published.length > 0, String(published.length));
     const target: IJob = published[0];
+    // Capture the real backfill row first — this round-trip must not leave
+    // the target job without an embedding when the suite finishes.
+    const originalVector =
+      (await jobEmbeddingRepository.mapByJobIds([target.id])).get(target.id) ?? null;
+    const originalMeta = (await jobEmbeddingRepository.listAll()).find(
+      (entry) => entry.job_id === target.id,
+    );
     // float32-exact values so REAL[] round-trips bit-for-bit.
     const vector = [0.5, -0.25, 0.125, 0.75];
 
@@ -570,6 +577,22 @@ const main = async (): Promise<void> => {
     await jobEmbeddingRepository.destroy(target.id);
     const afterDelete = await jobEmbeddingRepository.mapByJobIds([target.id]);
     check('destroy removes the row', afterDelete.size === 0);
+
+    // Put the real Gemini embedding back exactly as it was.
+    if (originalVector && originalMeta) {
+      await jobEmbeddingRepository.upsert(
+        target.id,
+        originalVector,
+        originalMeta.model,
+        originalMeta.dimensions,
+      );
+      const restored = (await jobEmbeddingRepository.mapByJobIds([target.id])).get(target.id);
+      check(
+        'original embedding restored',
+        restored?.length === originalVector.length,
+        String(restored?.length),
+      );
+    }
   }
 
   // =========================================================================

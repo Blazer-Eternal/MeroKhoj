@@ -1,4 +1,5 @@
 import { env } from '../../../config';
+import { AppError } from '../../../utils';
 import { aiProviderError, aiResponseError, requireAI } from './aiConfig';
 import { parseJsonFromText } from './jsonFromText';
 
@@ -11,6 +12,10 @@ import { parseJsonFromText } from './jsonFromText';
  * under our control. The API key travels as a `key` query parameter, which is
  * the documented auth for this API. Every failure surfaces as an AppError the
  * central handler renders as 502 with a safe message.
+ *
+ * Free-tier capacity is spiky, so transient upstream failures (429/500/503)
+ * are retried with backoff, and chat calls rotate through the comma-separated
+ * `GEMINI_CHAT_MODEL` list — the first model that answers wins.
  */
 
 interface IChatInput {
@@ -22,14 +27,28 @@ interface IChatInput {
   json?: boolean;
 }
 
-/** POST a JSON payload at the provider; returns the parsed body. */
-const MAX_ATTEMPTS = 4;
+/** Transient upstream statuses worth retrying (408 = our own timeout). */
+const TRANSIENT_STATUSES = new Set([408, 429, 500, 503]);
+const MAX_ATTEMPTS = 6;
+
+/** The HTTP status a provider error carries, or null. */
+const transientStatus = (error: unknown): number | null => {
+  if (!(error instanceof AppError)) return null;
+  const details = error.details as { status?: number } | undefined;
+  const status = typeof details?.status === 'number' ? details.status : null;
+  return status !== null && TRANSIENT_STATUSES.has(status) ? status : null;
+};
+
+const isTransient = (error: unknown): boolean => transientStatus(error) !== null;
 
 /** Wait for the provider's own retry hint, else exponential backoff. */
-const retryDelayMs = (attempt: number, message: string): number => {
+const delayMs = (error: unknown, attempt: number): number => {
+  const message = error instanceof Error ? error.message : '';
   const match = /retry in ([\d.]+)s/i.exec(message);
-  if (match) return Math.ceil(Number(match[1]) * 1000);
-  return 2000 * 2 ** attempt;
+  if (match && transientStatus(error) === 429) {
+    return Math.min(Math.ceil(Number(match[1]) * 1000), 30_000);
+  }
+  return Math.min(2000 * 2 ** attempt, 16_000);
 };
 
 const sleep = (ms: number): Promise<void> =>
@@ -37,85 +56,102 @@ const sleep = (ms: number): Promise<void> =>
     setTimeout(resolve, ms);
   });
 
-const request = async (path: string, payload: unknown): Promise<unknown> => {
+/** POST once; failures become AppError (AI_PROVIDER_ERROR) with the status. */
+const postOnce = async (path: string, payload: unknown): Promise<unknown> => {
   const key = requireAI();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), env.ai.timeoutMs);
 
+  try {
+    const response = await fetch(`${env.ai.baseUrl}${path}?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+
+    if (!response.ok) {
+      const error = body?.error as { message?: string } | undefined;
+      throw aiProviderError(
+        `AI provider request failed (${response.status})${error?.message ? `: ${error.message}` : ''}`,
+        { status: response.status },
+      );
+    }
+    return body;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      // 408 marks our own timeout as transient so withTransientRetry re-runs it.
+      throw aiProviderError(`AI provider timed out after ${env.ai.timeoutMs}ms`, { status: 408 });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * Run `fn`, retrying transient provider failures with backoff.
+ * `fn` receives the attempt index so callers can rotate models.
+ */
+const withTransientRetry = async <T>(fn: (attempt: number) => Promise<T>): Promise<T> => {
+  let lastError: unknown;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), env.ai.timeoutMs);
-
+    if (attempt > 0) await sleep(delayMs(lastError, attempt - 1));
     try {
-      const response = await fetch(`${env.ai.baseUrl}${path}?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-
-      if (!response.ok) {
-        const error = body?.error as { message?: string } | undefined;
-        const message = error?.message ?? '';
-
-        // Free-tier Gemini throttles per minute — back off and retry rather
-        // than surfacing a transient 429 as a 502.
-        if (response.status === 429 && attempt < MAX_ATTEMPTS - 1) {
-          await sleep(retryDelayMs(attempt, message));
-          continue;
-        }
-
-        throw aiProviderError(
-          `AI provider request failed (${response.status})${message ? `: ${message}` : ''}`,
-          { status: response.status },
-        );
-      }
-      return body;
+      return await fn(attempt);
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw aiProviderError(`AI provider timed out after ${env.ai.timeoutMs}ms`);
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
+      lastError = error;
+      if (!isTransient(error)) throw error;
     }
   }
-
-  /* istanbul ignore next — the loop either returns or throws. */
-  throw aiProviderError('AI provider request failed (retries exhausted)');
+  throw lastError;
 };
+
+/** Chat models in order: primary first, then any comma-separated fallbacks. */
+const chatModels = (): string[] =>
+  env.ai.chatModel
+    .split(',')
+    .map((model) => model.trim())
+    .filter(Boolean);
 
 /** One chat completion as plain text. */
 export const chatText = async (input: IChatInput): Promise<string> => {
-  const generationConfig: Record<string, unknown> = {
-    temperature: input.temperature ?? 0.4,
-    maxOutputTokens: input.maxTokens ?? env.ai.maxTokens,
-  };
-  // Full Flash models spend output tokens on thinking by default, which can
-  // truncate our JSON; the budget keeps answers whole. Lite models don't
-  // think and reject the field with a 400, so only send it when supported.
-  if (!env.ai.chatModel.includes('lite')) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
-  if (input.json) generationConfig.responseMimeType = 'application/json';
+  const models = chatModels();
 
-  const payload: Record<string, unknown> = {
-    contents: [{ role: 'user', parts: [{ text: input.user }] }],
-    generationConfig,
-  };
-  if (input.system) {
-    payload.systemInstruction = { parts: [{ text: input.system }] };
-  }
+  return withTransientRetry(async (attempt) => {
+    const model = models[attempt % models.length];
+    const generationConfig: Record<string, unknown> = {
+      temperature: input.temperature ?? 0.4,
+      maxOutputTokens: input.maxTokens ?? env.ai.maxTokens,
+    };
+    // Full Flash models spend output tokens on thinking by default, which can
+    // truncate our JSON; the budget keeps answers whole. Lite models don't
+    // think and reject the field with a 400, so only send it when supported.
+    if (!model.includes('lite')) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+    if (input.json) generationConfig.responseMimeType = 'application/json';
 
-  const body = (await request(`/models/${env.ai.chatModel}:generateContent`, payload)) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
+    const payload: Record<string, unknown> = {
+      contents: [{ role: 'user', parts: [{ text: input.user }] }],
+      generationConfig,
+    };
+    if (input.system) {
+      payload.systemInstruction = { parts: [{ text: input.system }] };
+    }
 
-  const parts = body.candidates?.[0]?.content?.parts ?? [];
-  const content = parts.map((part) => part.text ?? '').join('');
-  if (content.trim().length === 0) {
-    throw aiResponseError('AI provider returned an empty completion');
-  }
-  return content.trim();
+    const body = (await postOnce(`/models/${model}:generateContent`, payload)) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+
+    const parts = body.candidates?.[0]?.content?.parts ?? [];
+    const content = parts.map((part) => part.text ?? '').join('');
+    if (content.trim().length === 0) {
+      throw aiResponseError('AI provider returned an empty completion');
+    }
+    return content.trim();
+  });
 };
 
 /** One chat completion parsed as JSON (prose/fences tolerated). */
@@ -130,17 +166,19 @@ export const embed = async (texts: string[]): Promise<number[][]> => {
   const vectors: number[][] = [];
   for (let index = 0; index < texts.length; index += CHUNK_SIZE) {
     const chunk = texts.slice(index, index + CHUNK_SIZE);
-    const body = (await request(`/models/${env.ai.embeddingModel}:batchEmbedContents`, {
-      requests: chunk.map((text) => ({
-        model: `models/${env.ai.embeddingModel}`,
-        content: { parts: [{ text }] },
-        // Fixed output size keeps job and query vectors the same length so
-        // cosine scoring stays valid across the whole table.
-        outputDimensionality: env.ai.embeddingDimensions,
-      })),
-    })) as { embeddings?: Array<{ values?: number[] }> };
+    const body = await withTransientRetry(() =>
+      postOnce(`/models/${env.ai.embeddingModel}:batchEmbedContents`, {
+        requests: chunk.map((text) => ({
+          model: `models/${env.ai.embeddingModel}`,
+          content: { parts: [{ text }] },
+          // Fixed output size keeps job and query vectors the same length so
+          // cosine scoring stays valid across the whole table.
+          outputDimensionality: env.ai.embeddingDimensions,
+        })),
+      }),
+    );
 
-    const rows = body.embeddings ?? [];
+    const rows = (body as { embeddings?: Array<{ values?: number[] }> }).embeddings ?? [];
     if (rows.length !== chunk.length || rows.some((row) => !Array.isArray(row.values))) {
       throw aiResponseError('AI provider returned an incomplete embeddings batch');
     }

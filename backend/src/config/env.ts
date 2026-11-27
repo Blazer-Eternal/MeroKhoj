@@ -126,7 +126,12 @@ export const env = {
       /\/+$/,
       '',
     ),
-    chatModel: optional('GEMINI_CHAT_MODEL', 'gemini-3.5-flash-lite'),
+    // Comma-separated: first model is primary, rest are tried when the
+    // provider answers with a transient 429/500/503 or the call times out.
+    chatModel: optional(
+      'GEMINI_CHAT_MODEL',
+      'gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-3.5-flash',
+    ),
     embeddingModel: optional('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
     embeddingDimensions: optionalInt('GEMINI_EMBEDDING_DIMENSIONS', 768),
     timeoutMs: optionalInt('GEMINI_TIMEOUT_MS', 30000),

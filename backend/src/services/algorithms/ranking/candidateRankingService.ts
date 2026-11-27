@@ -36,6 +36,8 @@ export interface ICandidateBreakdown {
 
 export interface ICandidateRow {
   user_id: string;
+  /** jobseeker_profiles.id — the key roster membership is keyed by. */
+  profile_id: string;
   name: string;
   email: string;
   headline: string | null;

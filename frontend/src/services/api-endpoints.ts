@@ -45,6 +45,7 @@ export const endpoints = {
     jobs: (companyId: string) => `/companies/${companyId}/jobs`,
     applications: (companyId: string) => `/companies/${companyId}/applications`,
     rosters: (companyId: string) => `/companies/${companyId}/rosters`,
+    candidates: (companyId: string) => `/companies/${companyId}/candidates`,
     verifications: (companyId: string) => `/companies/${companyId}/verifications`,
     latestVerification: (companyId: string) =>
       `/companies/${companyId}/verifications/latest`,
@@ -185,8 +186,17 @@ export const endpoints = {
     semanticSearch: '/jobs/semantic',
   },
 
+  // ---- analytics ---------------------------------------------------------
+  analytics: {
+    salaryEstimate: '/analytics/salary-estimate', // public
+    recruitment: '/analytics/recruitment', // employer, ?company_id=
+    job: (jobId: string) => `/analytics/jobs/${jobId}`, // employer
+    platform: '/analytics/platform', // admin
+  },
+
   // ---- dashboards --------------------------------------------------------
   dashboard: {
+    jobseeker: '/dashboard/jobseeker',
     employer: '/dashboard/employer',
     admin: '/dashboard/admin',
   },
