@@ -44,6 +44,32 @@ class JobseekerProfileRepository {
   }
 
   /**
+   * Batch load by profile id (roster member labels): keyed by profile id,
+   * each optionally joined with its user row (name/headline).
+   */
+  async listByIds(
+    ids: string[],
+    options: { includeUser?: boolean } = {},
+  ): Promise<Map<string, IJobseekerProfile & { user?: unknown }>> {
+    const map = new Map<string, IJobseekerProfile & { user?: unknown }>();
+    if (ids.length === 0) return map;
+
+    const rows = await JobseekerProfile.findAll({
+      where: { id: { [Op.in]: ids } },
+      include: options.includeUser
+        ? [{ model: User, as: 'user', attributes: ['id', 'first_name', 'last_name', 'email'] }]
+        : [],
+    });
+
+    for (const row of rows as unknown as Array<
+      IJobseekerProfile & { user?: unknown }
+    >) {
+      map.set(row.id, row);
+    }
+    return map;
+  }
+
+  /**
    * All searchable candidates for the talent pool (public profiles only),
    * joined with their user row. Batch-loaded so ranking happens in memory.
    */

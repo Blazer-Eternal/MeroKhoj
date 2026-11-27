@@ -18,3 +18,13 @@ export interface ITalentRosterMemberCreation {
   added_by: string;
   notes?: string | null;
 }
+
+/**
+ * Member row enriched with the jobseeker's display labels so a roster reads
+ * as people, not raw profile ids. Fields are null when the profile is gone.
+ */
+export interface ITalentRosterMemberView extends ITalentRosterMember {
+  name: string | null;
+  headline: string | null;
+  profile_photo_url: string | null;
+}

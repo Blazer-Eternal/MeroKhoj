@@ -1,11 +1,14 @@
 'use client';
 
 /**
- * Employer job postings — create drafts, move them through the workflow and
- * keep the board tidy.
+ * Employer job postings — create drafts, edit them (including the required
+ * skills list), move them through the workflow and keep the board tidy.
  *
  *   GET    /companies/:id/jobs?status=&perPage=  company-scoped, any status
  *   POST   /jobs                                 create (always starts DRAFT)
+ *   PATCH  /jobs/:id                             edit fields (title locked once published)
+ *   GET    /jobs/:id/skills                      current skills + importance
+ *   PUT    /jobs/:id/skills                      replace the skills list
  *   PATCH  /jobs/:id/status                      workflow transitions
  *   DELETE /jobs/:id                             drafts only
  *
@@ -16,7 +19,14 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useCompany } from '@/hooks/use-company';
 import { useApiList } from '@/hooks/use-api-list';
-import { apiDelete, apiPatch, apiPost, ApiRequestError } from '@/services/api-client';
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPut,
+  ApiRequestError,
+} from '@/services/api-client';
 import { endpoints, withQuery } from '@/services/api-endpoints';
 import {
   Button,
@@ -31,9 +41,14 @@ import {
   Modal,
 } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
-import { EmploymentType, ExperienceLevel, JobStatus } from '@/enums';
+import {
+  EmploymentType,
+  ExperienceLevel,
+  JobSkillImportance,
+  JobStatus,
+} from '@/enums';
 import { formatDate, humanize } from '@/utils/format';
-import type { Job } from '@/types';
+import type { Job, Skill } from '@/types';
 
 /** Mirrors JOB_STATUS_TRANSITIONS from the backend job workflow. */
 const NEXT_JOB_STATUSES: Record<JobStatus, JobStatus[]> = {
@@ -99,6 +114,20 @@ export default function EmployerJobsPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
+  // Edit modal (fields + required-skills list)
+  const [editTarget, setEditTarget] = useState<Job | null>(null);
+  const [editForm, setEditForm] = useState<JobForm>(EMPTY_JOB_FORM);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [editSkills, setEditSkills] = useState<
+    Array<{ skill_id: string; name: string; importance: JobSkillImportance }>
+  >([]);
+  const [skillsLoading, setSkillsLoading] = useState(false);
+  const [skillQuery, setSkillQuery] = useState('');
+  const [skillHits, setSkillHits] = useState<Skill[]>([]);
+  const [skillSearching, setSkillSearching] = useState(false);
+  const [skillError, setSkillError] = useState('');
+
   // Status modal
   const [statusTarget, setStatusTarget] = useState<Job | null>(null);
   const [nextStatus, setNextStatus] = useState<JobStatus>(JobStatus.PENDING_REVIEW);
@@ -121,52 +150,19 @@ export default function EmployerJobsPage() {
   const submitCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!companyId) return;
-    setCreateError('');
-
-    const title = form.title.trim();
-    const description = form.description.trim();
-    if (title.length < 3) {
-      setCreateError('Title must be at least 3 characters.');
-      return;
-    }
-    if (description.length < 20) {
-      setCreateError('Description must be at least 20 characters.');
-      return;
-    }
-    const salaryMin = form.salary_min.trim() ? Number(form.salary_min) : null;
-    const salaryMax = form.salary_max.trim() ? Number(form.salary_max) : null;
-    if (salaryMin !== null && !Number.isFinite(salaryMin)) {
-      setCreateError('Minimum salary must be a number.');
-      return;
-    }
-    if (salaryMax !== null && !Number.isFinite(salaryMax)) {
-      setCreateError('Maximum salary must be a number.');
-      return;
-    }
-    if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) {
-      setCreateError('Maximum salary must be greater than or equal to the minimum.');
-      return;
-    }
-    const vacancies = Number(form.vacancies || '1');
-    if (!Number.isInteger(vacancies) || vacancies < 1) {
-      setCreateError('Vacancies must be a whole number of at least 1.');
+    const checked = validateJobForm(form, false);
+    if ('error' in checked) {
+      setCreateError(checked.error);
       return;
     }
 
     setCreating(true);
+    setCreateError('');
     try {
       await apiPost(endpoints.jobs.create, {
         company_id: companyId,
-        title,
-        description,
-        employment_type: form.employment_type,
-        experience_level: form.experience_level || null,
-        salary_min: salaryMin,
-        salary_max: salaryMax,
+        ...checked.payload,
         salary_currency: 'NPR',
-        vacancies,
-        location: form.location.trim() || null,
-        application_deadline: form.application_deadline || null,
       });
       setCreateOpen(false);
       setMsg({
@@ -178,6 +174,169 @@ export default function EmployerJobsPage() {
       setCreateError(err instanceof ApiRequestError ? err.message : 'Could not create the job.');
     } finally {
       setCreating(false);
+    }
+  };
+
+  /**
+   * Validate the shared job form. Returns the payload on success, or the
+   * message to show. `published` drops the title (locked by the backend).
+   */
+  const validateJobForm = (
+    source: JobForm,
+    published: boolean,
+  ): { payload: Record<string, unknown> } | { error: string } => {
+    const title = source.title.trim();
+    const description = source.description.trim();
+    if (!published && title.length < 3) {
+      return { error: 'Title must be at least 3 characters.' };
+    }
+    if (description.length < 20) {
+      return { error: 'Description must be at least 20 characters.' };
+    }
+    const salaryMin = source.salary_min.trim() ? Number(source.salary_min) : null;
+    const salaryMax = source.salary_max.trim() ? Number(source.salary_max) : null;
+    if (salaryMin !== null && !Number.isFinite(salaryMin)) {
+      return { error: 'Minimum salary must be a number.' };
+    }
+    if (salaryMax !== null && !Number.isFinite(salaryMax)) {
+      return { error: 'Maximum salary must be a number.' };
+    }
+    if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) {
+      return { error: 'Maximum salary must be greater than or equal to the minimum.' };
+    }
+    const vacancies = Number(source.vacancies || '1');
+    if (!Number.isInteger(vacancies) || vacancies < 1) {
+      return { error: 'Vacancies must be a whole number of at least 1.' };
+    }
+    const payload: Record<string, unknown> = {
+      description,
+      employment_type: source.employment_type,
+      experience_level: source.experience_level || null,
+      salary_min: salaryMin,
+      salary_max: salaryMax,
+      vacancies,
+      location: source.location.trim() || null,
+      application_deadline: source.application_deadline || null,
+    };
+    if (!published) payload.title = title;
+    return { payload };
+  };
+
+  /** Open the editor prefilled with the job and its current skills. */
+  const openEdit = async (job: Job) => {
+    setEditTarget(job);
+    setEditForm({
+      title: job.title,
+      description: job.description,
+      employment_type: job.employment_type,
+      experience_level: job.experience_level ?? '',
+      salary_min: job.salary_min === null ? '' : String(job.salary_min),
+      salary_max: job.salary_max === null ? '' : String(job.salary_max),
+      location: job.location ?? '',
+      vacancies: String(job.vacancies),
+      application_deadline: job.application_deadline
+        ? job.application_deadline.slice(0, 10)
+        : '',
+    });
+    setEditError('');
+    setSkillQuery('');
+    setSkillHits([]);
+    setSkillError('');
+    setEditSkills([]);
+    setSkillsLoading(true);
+    try {
+      const res = await apiGet<{ skills: Array<{ skill_id: string; importance: JobSkillImportance; skill?: { name: string } }> }>(
+        endpoints.jobs.skills(job.id),
+      );
+      setEditSkills(
+        (res.skills ?? []).map((row) => ({
+          skill_id: row.skill_id,
+          name: row.skill?.name ?? row.skill_id,
+          importance: row.importance,
+        })),
+      );
+    } catch {
+      setEditError('Could not load the current skills. You can still edit the job fields.');
+    } finally {
+      setSkillsLoading(false);
+    }
+  };
+
+  /** Search the skill catalog for the picker. */
+  const searchSkills = async () => {
+    const term = skillQuery.trim();
+    if (term.length < 2) {
+      setSkillError('Type at least 2 characters to search skills.');
+      return;
+    }
+    setSkillSearching(true);
+    setSkillError('');
+    try {
+      const res = await apiGet<{ skills: Skill[] }>(
+        withQuery(endpoints.skills.search, { q: term, limit: 10 }),
+      );
+      setSkillHits(res.skills ?? []);
+    } catch (err) {
+      setSkillError(err instanceof ApiRequestError ? err.message : 'Skill search failed.');
+    } finally {
+      setSkillSearching(false);
+    }
+  };
+
+  const addSkill = (skill: Skill) => {
+    if (editSkills.some((row) => row.skill_id === skill.id)) return;
+    setEditSkills((prev) => [
+      ...prev,
+      { skill_id: skill.id, name: skill.name, importance: JobSkillImportance.REQUIRED },
+    ]);
+    setSkillHits((prev) => prev.filter((row) => row.id !== skill.id));
+    setSkillQuery('');
+  };
+
+  const removeSkill = (skillId: string) => {
+    setEditSkills((prev) => prev.filter((row) => row.skill_id !== skillId));
+  };
+
+  const toggleImportance = (skillId: string) => {
+    setEditSkills((prev) =>
+      prev.map((row) =>
+        row.skill_id === skillId
+          ? {
+              ...row,
+              importance:
+                row.importance === JobSkillImportance.REQUIRED
+                  ? JobSkillImportance.PREFERRED
+                  : JobSkillImportance.REQUIRED,
+            }
+          : row,
+      ),
+    );
+  };
+
+  /** PATCH the job fields, then PUT the (whole) skills list. */
+  const submitEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const published = editTarget.status === JobStatus.PUBLISHED;
+    const checked = validateJobForm(editForm, published);
+    if ('error' in checked) {
+      setEditError(checked.error);
+      return;
+    }
+    setSavingEdit(true);
+    setEditError('');
+    try {
+      await apiPatch(endpoints.jobs.byId(editTarget.id), checked.payload);
+      await apiPut(endpoints.jobs.setSkills(editTarget.id), {
+        skills: editSkills.map((row) => ({ skill_id: row.skill_id, importance: row.importance })),
+      });
+      setEditTarget(null);
+      setMsg({ ok: true, text: 'Job updated.' });
+      jobs.refetch();
+    } catch (err) {
+      setEditError(err instanceof ApiRequestError ? err.message : 'Could not update the job.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -371,6 +530,21 @@ export default function EmployerJobsPage() {
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={
+                        job.status === JobStatus.CLOSED || job.status === JobStatus.CANCELLED
+                      }
+                      title={
+                        job.status === JobStatus.CLOSED || job.status === JobStatus.CANCELLED
+                          ? 'A closed or cancelled job can no longer be edited'
+                          : 'Edit job details and required skills'
+                      }
+                      onClick={() => void openEdit(job)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={options.length === 0}
                       title={
                         options.length > 0
@@ -523,6 +697,232 @@ export default function EmployerJobsPage() {
           {createError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {createError}
+            </div>
+          )}
+        </form>
+      </Modal>
+
+      {/* Edit modal (fields + skills) */}
+      <Modal
+        open={editTarget !== null}
+        title="Edit job"
+        onClose={() => setEditTarget(null)}
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditTarget(null)} disabled={savingEdit}>
+              Cancel
+            </Button>
+            <Button type="submit" form="job-edit-form" loading={savingEdit}>
+              Save changes
+            </Button>
+          </>
+        }
+      >
+        <form id="job-edit-form" onSubmit={submitEdit} className="space-y-4" noValidate>
+          {editTarget?.status === JobStatus.PUBLISHED && (
+            <p className="text-sm text-slate-600">
+              This job is live, so the title is locked. Everything else, including the
+              required skills, can still change.
+            </p>
+          )}
+          <Field
+            label="Title"
+            required={editTarget?.status !== JobStatus.PUBLISHED}
+            htmlFor="je-title"
+          >
+            <Input
+              id="je-title"
+              value={editForm.title}
+              disabled={editTarget?.status === JobStatus.PUBLISHED}
+              onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              placeholder="Senior Frontend Engineer"
+            />
+          </Field>
+          <Field
+            label="Description"
+            required
+            hint="At least 20 characters. Duties, stack and what a good week looks like."
+            htmlFor="je-desc"
+          >
+            <Textarea
+              id="je-desc"
+              rows={6}
+              maxLength={20000}
+              value={editForm.description}
+              onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Employment type" required htmlFor="je-type">
+              <Select
+                id="je-type"
+                value={editForm.employment_type}
+                onChange={(e) => setEditForm({ ...editForm, employment_type: e.target.value })}
+              >
+                {Object.values(EmploymentType).map((value) => (
+                  <option key={value} value={value}>
+                    {humanize(value)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Experience level" htmlFor="je-level">
+              <Select
+                id="je-level"
+                value={editForm.experience_level}
+                onChange={(e) => setEditForm({ ...editForm, experience_level: e.target.value })}
+              >
+                <option value="">Not set</option>
+                {Object.values(ExperienceLevel).map((value) => (
+                  <option key={value} value={value}>
+                    {humanize(value)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Minimum salary" htmlFor="je-min">
+              <Input
+                id="je-min"
+                type="number"
+                min={0}
+                placeholder="40000"
+                value={editForm.salary_min}
+                onChange={(e) => setEditForm({ ...editForm, salary_min: e.target.value })}
+              />
+            </Field>
+            <Field label="Maximum salary" htmlFor="je-max">
+              <Input
+                id="je-max"
+                type="number"
+                min={0}
+                placeholder="70000"
+                value={editForm.salary_max}
+                onChange={(e) => setEditForm({ ...editForm, salary_max: e.target.value })}
+              />
+            </Field>
+            <Field label="Location" htmlFor="je-loc">
+              <Input
+                id="je-loc"
+                value={editForm.location}
+                onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                placeholder="Kathmandu or Remote"
+              />
+            </Field>
+            <Field label="Vacancies" required htmlFor="je-vac">
+              <Input
+                id="je-vac"
+                type="number"
+                min={1}
+                step={1}
+                value={editForm.vacancies}
+                onChange={(e) => setEditForm({ ...editForm, vacancies: e.target.value })}
+              />
+            </Field>
+            <Field label="Application deadline" hint="Optional." htmlFor="je-deadline">
+              <Input
+                id="je-deadline"
+                type="date"
+                value={editForm.application_deadline}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, application_deadline: e.target.value })
+                }
+              />
+            </Field>
+          </div>
+
+          {/* Required skills */}
+          <div className="border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-semibold text-slate-800">Required skills</h3>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Used by the match score and semantic search. Click a skill to flip it between
+              required and preferred.
+            </p>
+            {skillsLoading ? (
+              <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+                <Spinner /> Loading skills…
+              </div>
+            ) : editSkills.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                No skills yet. Search the catalog below to add some.
+              </p>
+            ) : (
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {editSkills.map((row) => (
+                  <li key={row.skill_id}>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-3 pr-1.5 text-sm text-slate-700 ring-1 ring-inset ring-slate-200">
+                      {row.name}
+                      <button
+                        type="button"
+                        onClick={() => toggleImportance(row.skill_id)}
+                        title="Toggle required / preferred"
+                      >
+                        <Badge tone={row.importance === JobSkillImportance.REQUIRED ? 'blue' : 'amber'}>
+                          {row.importance === JobSkillImportance.REQUIRED ? 'Required' : 'Preferred'}
+                        </Badge>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeSkill(row.skill_id)}
+                        aria-label={`Remove ${row.name}`}
+                        className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                      >
+                        <NavIcon name="close" className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-3 flex items-end gap-2">
+              <div className="flex-1">
+                <Field label="Add a skill" htmlFor="je-skill">
+                  <Input
+                    id="je-skill"
+                    value={skillQuery}
+                    onChange={(e) => setSkillQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void searchSkills();
+                      }
+                    }}
+                    placeholder="React, SQL, Figma…"
+                  />
+                </Field>
+              </div>
+              <Button
+                variant="secondary"
+                loading={skillSearching}
+                onClick={() => void searchSkills()}
+              >
+                Search
+              </Button>
+            </div>
+            {skillError && (
+              <p className="mt-2 text-xs font-medium text-red-600">{skillError}</p>
+            )}
+            {skillHits.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {skillHits.map((skill) => (
+                  <li
+                    key={skill.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2"
+                  >
+                    <span className="text-sm text-slate-700">{skill.name}</span>
+                    <Button size="sm" variant="secondary" onClick={() => addSkill(skill)}>
+                      Add
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {editError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {editError}
             </div>
           )}
         </form>

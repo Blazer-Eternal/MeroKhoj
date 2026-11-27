@@ -58,10 +58,18 @@ const buildAnswerPayload = async (
       return { ...base, answer_boolean: value };
     }
     case QuestionType.DATE: {
-      if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+      // JSON delivers dates as ISO strings (the zod union has no Date), so
+      // accept both a real Date and any parseable date string.
+      const date =
+        value instanceof Date
+          ? value
+          : typeof value === 'string' || typeof value === 'number'
+            ? new Date(value)
+            : null;
+      if (!date || Number.isNaN(date.getTime())) {
         throw AppError.unprocessable('This question requires a valid date answer');
       }
-      return { ...base, answer_date: value };
+      return { ...base, answer_date: date };
     }
     case QuestionType.SINGLE_CHOICE: {
       if (typeof value !== 'string') {

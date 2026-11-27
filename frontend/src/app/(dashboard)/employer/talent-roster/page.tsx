@@ -1,25 +1,32 @@
 'use client';
 
 /**
- * Talent rosters — company-owned shortlists of jobseeker profiles.
+ * Talent rosters: company-owned shortlists of jobseeker profiles.
  *
  *   GET    /companies/:id/rosters          list this company's rosters
  *   POST   /companies/:id/rosters          { name, description? }
  *   DELETE /rosters/:id                    remove a roster
- *   GET    /rosters/:rosterId/members      { members }
+ *   GET    /companies/:id/candidates       ranked talent search
+ *                                           (?q,&skills,&location,&min_experience,&sort)
+ *   GET    /rosters/:rosterId/members      { members } (labelled with name/headline)
  *   POST   /rosters/:rosterId/members      { jobseeker_id, notes? }
  *   PATCH  /rosters/:rosterId/members/:jobseekerId  { notes }
  *   DELETE /rosters/:rosterId/members/:jobseekerId
  *
  * A roster member is keyed by the jobseeker PROFILE id (jobseeker_profiles.id),
- * not the account id used everywhere else, and there is no endpoint that lists
- * profiles for an employer. The add form therefore takes the profile id as a
- * paste-in value with a hint on where to find it.
+ * not the account id used everywhere else. The add flow therefore searches the
+ * ranked candidate pool and posts the row's profile_id directly, so no ids
+ * are ever typed by hand.
  */
 import { useState, type FormEvent } from 'react';
 import { useCompany } from '@/hooks/use-company';
 import { useApiList } from '@/hooks/use-api-list';
-import { apiDelete, apiPost, ApiRequestError } from '@/services/api-client';
+import {
+  apiDelete,
+  apiList,
+  apiPost,
+  ApiRequestError,
+} from '@/services/api-client';
 import { endpoints } from '@/services/api-endpoints';
 import {
   Button,
@@ -28,6 +35,7 @@ import {
   EmptyState,
   Field,
   Input,
+  Select,
   Textarea,
   Modal,
 } from '@/components/ui';
@@ -35,16 +43,51 @@ import { NavIcon } from '@/components/ui/icons';
 import { formatDate } from '@/utils/format';
 import type { TalentRoster } from '@/types';
 
-/** Roster member row (the shared type has `note`, the API sends `notes`). */
+/** Roster member row, labelled server-side with the profile's display data. */
 interface RosterMemberRow {
   id?: string;
   roster_id: string;
   jobseeker_id: string;
   added_by?: string | null;
   notes: string | null;
+  name: string | null;
+  headline: string | null;
+  profile_photo_url: string | null;
 }
 
+/** One ranked candidate from GET /companies/:id/candidates. */
+interface CandidateRow {
+  user_id: string;
+  profile_id: string;
+  name: string;
+  email: string;
+  headline: string | null;
+  city: string | null;
+  profile_photo_url: string | null;
+  years_experience: number;
+  skills: string[];
+  matched_skills: string[];
+  education_level: number | null;
+  relevance_score: number;
+  breakdown: { skills: number; keywords: number; location: number; experience: number };
+  profile_updated_at: string | null;
+}
+
+type CandidateSort = 'relevance' | 'experience' | 'recent';
+
 const shortId = (id: string): string => `${id.slice(0, 8)}…${id.slice(-4)}`;
+
+/** Ordinal education level (see parseEducationLevel) as a short label. */
+const educationLabel = (level: number | null): string | null => {
+  const labels: Record<number, string> = {
+    1: 'Certificate',
+    2: 'Diploma',
+    3: "Bachelor's",
+    4: "Master's",
+    5: 'Doctorate',
+  };
+  return level === null ? null : (labels[level] ?? null);
+};
 
 export default function TalentRosterPage() {
   const { company, loading: companyLoading, error: companyError } = useCompany();
@@ -65,11 +108,20 @@ export default function TalentRosterPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
-  // Add member
+  // Add member: ranked candidate search
   const [addOpen, setAddOpen] = useState(false);
-  const [jobseekerId, setJobseekerId] = useState('');
+  const [query, setQuery] = useState('');
+  const [skills, setSkills] = useState('');
+  const [location, setLocation] = useState('');
+  const [minExp, setMinExp] = useState('');
+  const [sort, setSort] = useState<CandidateSort>('relevance');
+  const [results, setResults] = useState<CandidateRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [notes, setNotes] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
 
   // Remove confirmations
@@ -115,35 +167,88 @@ export default function TalentRosterPage() {
     }
   };
 
-  const openAdd = () => {
-    setJobseekerId('');
-    setNotes('');
-    setAddError('');
-    setAddOpen(true);
+  /** Run one ranked candidate search (empty filters = top of the pool). */
+  const runSearch = async (overrides: Partial<Record<string, string>> = {}) => {
+    if (!companyId) return;
+    const draft = {
+      q: query,
+      skills,
+      location,
+      min_experience: minExp,
+      sort,
+      ...overrides,
+    };
+    setSearching(true);
+    setSearchError('');
+    try {
+      const res = await apiList<CandidateRow>(endpoints.companies.candidates(companyId), {
+        query: {
+          q: draft.q.trim() || undefined,
+          skills: draft.skills.trim() || undefined,
+          location: draft.location.trim() || undefined,
+          min_experience: draft.min_experience.trim() || undefined,
+          sort: draft.sort,
+          perPage: 12,
+        },
+      });
+      setResults(res.data);
+      setTotal(Number(res.meta.total ?? res.data.length));
+      setSearched(true);
+    } catch (err) {
+      setSearchError(
+        err instanceof ApiRequestError ? err.message : 'Could not search candidates.',
+      );
+      setResults([]);
+      setTotal(0);
+    } finally {
+      setSearching(false);
+    }
   };
 
-  const submitAdd = async (e: FormEvent) => {
+  const openAdd = () => {
+    setQuery('');
+    setSkills('');
+    setLocation('');
+    setMinExp('');
+    setSort('relevance');
+    setNotes('');
+    setAddError('');
+    setSearchError('');
+    setResults([]);
+    setTotal(0);
+    setSearched(false);
+    setAddOpen(true);
+    void runSearch({
+      q: '',
+      skills: '',
+      location: '',
+      min_experience: '',
+      sort: 'relevance',
+    });
+  };
+
+  const submitSearch = (e: FormEvent) => {
     e.preventDefault();
+    void runSearch();
+  };
+
+  /** Add a ranked candidate by their profile id. */
+  const submitAdd = async (row: CandidateRow) => {
     if (!selected) return;
-    const profileId = jobseekerId.trim();
-    if (!/^[0-9a-f-]{36}$/i.test(profileId)) {
-      setAddError('Enter a valid profile id (a UUID with dashes).');
-      return;
-    }
-    setAdding(true);
+    setAddingId(row.profile_id);
     setAddError('');
     try {
       await apiPost(endpoints.rosters.members(selected), {
-        jobseeker_id: profileId,
+        jobseeker_id: row.profile_id,
         notes: notes.trim() || null,
       });
-      setAddOpen(false);
-      setMsg({ ok: true, text: 'Candidate added to the roster.' });
+      setMsg({ ok: true, text: `${row.name} was added to the roster.` });
+      setNotes('');
       members.refetch();
     } catch (err) {
       setAddError(err instanceof ApiRequestError ? err.message : 'Could not add the candidate.');
     } finally {
-      setAdding(false);
+      setAddingId(null);
     }
   };
 
@@ -231,6 +336,7 @@ export default function TalentRosterPage() {
   }
 
   const selectedRoster = rosters.data.find((row) => row.id === selected) ?? null;
+  const memberIds = new Set(members.data.map((member) => member.jobseeker_id));
 
   return (
     <div className="space-y-6">
@@ -344,7 +450,7 @@ export default function TalentRosterPage() {
               </div>
             ) : members.data.length === 0 ? (
               <p className="text-sm text-slate-500">
-                No candidates on this roster yet. Add a jobseeker profile id to start the
+                No candidates on this roster yet. Search the talent pool to start the
                 shortlist.
               </p>
             ) : (
@@ -355,18 +461,40 @@ export default function TalentRosterPage() {
                     className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3"
                     style={{ '--mk-delay': `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
                   >
-                    <div className="min-w-0">
-                      <p className="font-mono text-sm font-bold text-slate-900" title={member.jobseeker_id}>
-                        {shortId(member.jobseeker_id)}
-                      </p>
-                      <p className="mt-0.5 text-sm text-slate-600">
-                        {member.notes || 'No notes for this candidate.'}
-                      </p>
-                      {member.added_by && (
-                        <p className="mt-1 text-xs text-slate-400">
-                          Added by {shortId(member.added_by)}
-                        </p>
+                    <div className="flex min-w-0 items-start gap-3">
+                      {member.profile_photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={member.profile_photo_url}
+                          alt=""
+                          className="h-9 w-9 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700"
+                        >
+                          {(member.name ?? '?').charAt(0).toUpperCase()}
+                        </span>
                       )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900">
+                          {member.name ?? shortId(member.jobseeker_id)}
+                        </p>
+                        {member.headline && (
+                          <p className="mt-0.5 truncate text-sm text-slate-600">
+                            {member.headline}
+                          </p>
+                        )}
+                        <p className="mt-0.5 text-sm text-slate-600">
+                          {member.notes || 'No notes for this candidate.'}
+                        </p>
+                        {member.added_by && (
+                          <p className="mt-1 text-xs text-slate-400">
+                            Added by {shortId(member.added_by)}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <Button
                       variant="secondary"
@@ -385,11 +513,6 @@ export default function TalentRosterPage() {
           </div>
         </section>
       )}
-
-      <p className="text-xs text-slate-400">
-        Roster members are stored by jobseeker profile id, which is different from the
-        account id used for company members.
-      </p>
 
       {/* Create roster */}
       <Modal
@@ -433,55 +556,197 @@ export default function TalentRosterPage() {
         </form>
       </Modal>
 
-      {/* Add member */}
+      {/* Add member: ranked candidate search */}
       <Modal
         open={addOpen}
         title="Add candidate to roster"
         onClose={() => setAddOpen(false)}
+        size="lg"
         footer={
-          <>
-            <Button variant="secondary" onClick={() => setAddOpen(false)} disabled={adding}>
-              Cancel
-            </Button>
-            <Button type="submit" form="roster-member-form" loading={adding}>
-              Add candidate
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => setAddOpen(false)}>
+            Close
+          </Button>
         }
       >
-        <form id="roster-member-form" onSubmit={submitAdd} className="space-y-4" noValidate>
-          <Field
-            label="Jobseeker profile id"
-            required
-            hint="The profile id from the candidate profile, not their account email. It is a UUID such as fe2547e1-8e11-41bd-8d6a-59bc20ede7ed."
-            htmlFor="rm-id"
-          >
-            <Input
-              id="rm-id"
-              value={jobseekerId}
-              onChange={(e) => setJobseekerId(e.target.value)}
-              placeholder="fe2547e1-8e11-41bd-8d6a-59bc20ede7ed"
-            />
-          </Field>
+        <div className="space-y-4">
+          <form onSubmit={submitSearch} className="grid gap-3 sm:grid-cols-2" noValidate>
+            <div className="sm:col-span-2">
+              <Field label="Search" htmlFor="cs-q">
+                <Input
+                  id="cs-q"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Name, headline or skill"
+                />
+              </Field>
+            </div>
+            <Field
+              label="Skills"
+              hint="Comma-separated. A candidate must hold all of them."
+              htmlFor="cs-skills"
+            >
+              <Input
+                id="cs-skills"
+                value={skills}
+                onChange={(e) => setSkills(e.target.value)}
+                placeholder="react, typescript"
+              />
+            </Field>
+            <Field label="Location" hint="Exact city match." htmlFor="cs-loc">
+              <Input
+                id="cs-loc"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Kathmandu"
+              />
+            </Field>
+            <Field label="Minimum experience" hint="Years." htmlFor="cs-exp">
+              <Input
+                id="cs-exp"
+                type="number"
+                min={0}
+                max={50}
+                value={minExp}
+                onChange={(e) => setMinExp(e.target.value)}
+                placeholder="3"
+              />
+            </Field>
+            <Field label="Sort by" htmlFor="cs-sort">
+              <Select
+                id="cs-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as CandidateSort)}
+              >
+                <option value="relevance">Relevance</option>
+                <option value="experience">Experience</option>
+                <option value="recent">Recently updated</option>
+              </Select>
+            </Field>
+            <div className="flex items-center gap-3 sm:col-span-2">
+              <Button type="submit" variant="secondary" loading={searching}>
+                Search candidates
+              </Button>
+              {searched && !searching && (
+                <span className="text-xs text-slate-400">
+                  {total} match{total === 1 ? '' : 'es'}
+                </span>
+              )}
+            </div>
+          </form>
+
           <Field
             label="Notes"
-            hint="Optional. Why this candidate fits the roster."
-            htmlFor="rm-notes"
+            hint="Optional. Attached to the next candidate you add."
+            htmlFor="cs-notes"
           >
             <Textarea
-              id="rm-notes"
-              rows={3}
+              id="cs-notes"
+              rows={2}
               maxLength={2000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>
+
+          {searchError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {searchError}
+            </div>
+          )}
           {addError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {addError}
             </div>
           )}
-        </form>
+
+          <div className="max-h-[24rem] overflow-y-auto rounded-xl border border-slate-100">
+            {searching ? (
+              <div className="flex items-center gap-3 px-4 py-6 text-sm text-slate-500">
+                <Spinner /> Searching the talent pool…
+              </div>
+            ) : results.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-slate-500">
+                {searched
+                  ? 'No candidates match these filters. Widen the search and try again.'
+                  : 'Run a search to see ranked candidates.'}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {results.map((row, index) => {
+                  const matched = new Set(
+                    row.matched_skills.map((skill) => skill.toLowerCase()),
+                  );
+                  const onRoster =
+                    memberIds.has(row.profile_id) || addingId === row.profile_id;
+                  const education = educationLabel(row.education_level);
+                  return (
+                    <li
+                      key={row.profile_id}
+                      className="flex flex-wrap items-start gap-3 px-4 py-3"
+                      style={
+                        { '--mk-delay': `${Math.min(index, 8) * 40}ms` } as React.CSSProperties
+                      }
+                    >
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="text-sm font-bold text-slate-900">{row.name}</span>
+                          <span className="text-xs text-slate-400">{row.email}</span>
+                        </div>
+                        {row.headline && (
+                          <p className="text-sm text-slate-600">{row.headline}</p>
+                        )}
+                        <p className="text-xs text-slate-400">
+                          {[row.city, `${row.years_experience} yr experience`, education]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                        {row.skills.length > 0 && (
+                          <ul className="flex flex-wrap gap-1.5">
+                            {row.skills.map((skill) => (
+                              <li key={skill}>
+                                <Badge tone={matched.has(skill.toLowerCase()) ? 'green' : 'slate'}>
+                                  {skill}
+                                </Badge>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div className="w-20 shrink-0 text-right">
+                        <p className="text-xs text-slate-400">Fit score</p>
+                        <p className="text-sm font-bold text-slate-900">
+                          {row.relevance_score}
+                        </p>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="mk-bar h-full rounded-full bg-brand-500"
+                            style={
+                              {
+                                width: `${row.relevance_score}%`,
+                                '--mk-delay': `${Math.min(index, 8) * 40}ms`,
+                              } as React.CSSProperties
+                            }
+                          />
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <Button
+                          size="sm"
+                          variant={onRoster ? 'secondary' : 'primary'}
+                          disabled={onRoster}
+                          loading={addingId === row.profile_id}
+                          onClick={() => void submitAdd(row)}
+                        >
+                          {onRoster ? 'On roster' : 'Add'}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
       </Modal>
 
       {/* Remove member */}

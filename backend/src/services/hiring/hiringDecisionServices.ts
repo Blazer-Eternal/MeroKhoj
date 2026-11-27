@@ -18,6 +18,7 @@ import {
 } from '../../repositories';
 import { assertCanMakeHiringDecisions, isPlatformAdmin } from '../shared/accessControl';
 import { recordAuditForUser } from '../administration/auditLogServices';
+import { assertRequiredAnswered } from '../application/applicationAnswerServices';
 
 /**
  * Hiring decision business logic (entity 23).
@@ -76,6 +77,13 @@ export const makeDecision = async (
   // Guard against deciding into the status it is already in.
   if (currentStatus === newStatus) {
     throw AppError.conflict(`Application is already ${newStatus}`);
+  }
+
+  // Hiring is final: the job's required screening answers must exist first.
+  // (Rejection and hold stay available regardless — nobody is blocked from
+  // closing out a candidate whose answers never arrived.)
+  if (input.outcome === HiringDecisionOutcome.HIRED) {
+    await assertRequiredAnswered(applicationId);
   }
 
   const sequelize = getSequelize();

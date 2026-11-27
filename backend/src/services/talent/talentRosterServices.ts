@@ -5,6 +5,7 @@ import {
   ITalentRosterUpdate,
   ITalentRosterMember,
   ITalentRosterMemberCreation,
+  ITalentRosterMemberView,
   IAuthUser,
 } from '../../interfaces';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../../repositories';
 import { resolveCompanyForUser } from '../shared/accessControl';
 import { recordAuditForUser } from '../administration/auditLogServices';
+import { displayName } from '../algorithms/ranking/candidateRankingService';
 
 /**
  * Talent rosters business logic (company-owned talent shortlists).
@@ -171,14 +173,31 @@ export const updateMemberNotes = async (
   return updated;
 };
 
-/** List members of a roster (company-scoped). */
+/** List members of a roster (company-scoped), labelled with profile display data. */
 export const listMembers = async (
   user: IAuthUser,
   rosterId: string,
-): Promise<ITalentRosterMember[]> => {
+): Promise<ITalentRosterMemberView[]> => {
   const roster = await loadRosterOrThrow(rosterId);
   await resolveCompanyForUser(user, roster.company_id);
-  return talentRosterMemberRepository.listByRoster(rosterId);
+  const members = await talentRosterMemberRepository.listByRoster(rosterId);
+  if (members.length === 0) return [];
+
+  const profiles = await jobseekerProfileRepository.listByIds(
+    members.map((member) => member.jobseeker_id),
+    { includeUser: true },
+  );
+
+  return members.map((member) => {
+    const profile = profiles.get(member.jobseeker_id);
+    const { name } = displayName(profile?.user);
+    return {
+      ...member,
+      name: profile ? name : null,
+      headline: profile?.headline ?? null,
+      profile_photo_url: profile?.profile_photo_url ?? null,
+    };
+  });
 };
 
 export const talentRosterServices = {
