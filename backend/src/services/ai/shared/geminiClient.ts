@@ -154,9 +154,27 @@ export const chatText = async (input: IChatInput): Promise<string> => {
   });
 };
 
-/** One chat completion parsed as JSON (prose/fences tolerated). */
-export const chatJSON = async <T>(input: IChatInput): Promise<T> =>
-  parseJsonFromText<T>(await chatText({ ...input, json: true }));
+/**
+ * One chat completion parsed as JSON (prose/fences tolerated).
+ *
+ * A malformed completion (truncated mid-token, stray prose the extractor
+ * cannot rescue) is worth another shot: each retry re-enters chatText, which
+ * rotates to the next model in the list. Configuration and provider errors
+ * surface immediately.
+ */
+export const chatJSON = async <T>(input: IChatInput): Promise<T> => {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await sleep(1000 * attempt);
+    try {
+      return parseJsonFromText<T>(await chatText({ ...input, json: true }));
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'AI_INVALID_RESPONSE') throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+};
 
 /** Embed a batch of texts (chunked to the provider's batch limit). */
 export const embed = async (texts: string[]): Promise<number[][]> => {

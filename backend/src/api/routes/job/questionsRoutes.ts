@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { jobQuestionControllers } from '../../controllers';
-import { requireAuth, validate } from '../../../middleware';
+import { requireAuth, optionalAuth, validate } from '../../../middleware';
 import {
   createQuestionSchema,
   updateQuestionSchema,
@@ -17,10 +17,12 @@ const router = Router();
  *
  * - GET /jobs/:jobId/questions is PUBLIC for published jobs — jobseekers preview
  *   the application form before applying; non-published jobs require company rights.
+ *   optionalAuth populates req.user when a token is sent so the service can tell
+ *   a company member from a stranger, while anonymous reads stay allowed.
  * - Every write requires authentication; the service enforces company management
  *   rights (owner/employer/admin) per question.
  */
-router.get('/jobs/:jobId/questions', jobQuestionControllers.listQuestions);
+router.get('/jobs/:jobId/questions', optionalAuth, jobQuestionControllers.listQuestions);
 router.post(
   '/jobs/:jobId/questions',
   requireAuth,

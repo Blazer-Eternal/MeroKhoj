@@ -1,4 +1,4 @@
-import { AppError } from '../../utils';
+import { AppError, isUuid } from '../../utils';
 import {
   IApplicationAnswer,
   IApplicationAnswerCreation,
@@ -75,6 +75,11 @@ const buildAnswerPayload = async (
       if (typeof value !== 'string') {
         throw AppError.unprocessable('This question requires a single selected option');
       }
+      // Malformed ids would reach Postgres as invalid uuid input (a 500);
+      // reject them here as an answer that cannot belong to this question.
+      if (!isUuid(value)) {
+        throw AppError.unprocessable('Selected option does not belong to this question');
+      }
       const option = await questionOptionRepository.findById(value);
       if (!option || option.question_id !== questionId) {
         throw AppError.unprocessable('Selected option does not belong to this question');
@@ -86,7 +91,7 @@ const buildAnswerPayload = async (
         throw AppError.unprocessable('This question requires one or more selected options');
       }
       const ids = value.filter((v): v is string => typeof v === 'string');
-      if (ids.length !== value.length) {
+      if (ids.length !== value.length || !ids.every((id) => isUuid(id))) {
         throw AppError.unprocessable('Selected options must be option ids');
       }
       // Every referenced option must belong to this question.

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 
 /** Lightweight modal used for confirms and quick forms. */
@@ -32,11 +33,18 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  // Portal to <body>: a transformed ancestor (mk-rise's animation, .lift's
+  // will-change) becomes the containing block for position:fixed, which would
+  // trap this overlay inside its card — backdrop covering only the card, page
+  // content painting over the dialog.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  if (!open || !mounted) return null;
 
   const width = size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-3xl' : 'max-w-lg';
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden />
       <div
@@ -60,6 +68,7 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

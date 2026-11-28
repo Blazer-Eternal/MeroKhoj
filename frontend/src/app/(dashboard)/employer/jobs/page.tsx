@@ -9,6 +9,9 @@
  *   PATCH  /jobs/:id                             edit fields (title locked once published)
  *   GET    /jobs/:id/skills                      current skills + importance
  *   PUT    /jobs/:id/skills                      replace the skills list
+ *   GET    /jobs/:id/questions                   screening questions (options embedded)
+ *   POST   /jobs/:id/questions                   add a question (locked once applied)
+ *   DELETE /questions/:id                        remove a question
  *   PATCH  /jobs/:id/status                      workflow transitions
  *   DELETE /jobs/:id                             drafts only
  *
@@ -46,9 +49,35 @@ import {
   ExperienceLevel,
   JobSkillImportance,
   JobStatus,
+  QuestionType,
 } from '@/enums';
 import { formatDate, humanize } from '@/utils/format';
 import type { Job, Skill } from '@/types';
+
+/** One selectable option on a choice-type screening question. */
+interface QuestionOption {
+  id: string;
+  question_id: string;
+  option_text: string;
+  position: number;
+}
+
+/** A screening question as GET /jobs/:id/questions returns it (options embedded). */
+interface ScreeningQuestion {
+  id: string;
+  job_id: string;
+  question_text: string;
+  question_type: QuestionType;
+  is_required: boolean;
+  position: number;
+  options: QuestionOption[];
+}
+
+/** Choice types need an option list; the others must not have one. */
+const CHOICE_TYPES: QuestionType[] = [
+  QuestionType.SINGLE_CHOICE,
+  QuestionType.MULTI_CHOICE,
+];
 
 /** Mirrors JOB_STATUS_TRANSITIONS from the backend job workflow. */
 const NEXT_JOB_STATUSES: Record<JobStatus, JobStatus[]> = {
@@ -127,6 +156,20 @@ export default function EmployerJobsPage() {
   const [skillHits, setSkillHits] = useState<Skill[]>([]);
   const [skillSearching, setSkillSearching] = useState(false);
   const [skillError, setSkillError] = useState('');
+
+  // Screening questions modal
+  const [questionsTarget, setQuestionsTarget] = useState<Job | null>(null);
+  const [jobQuestions, setJobQuestions] = useState<ScreeningQuestion[]>([]);
+  const [questionsLoading, setQuestionsLoading] = useState(false);
+  const [questionsError, setQuestionsError] = useState('');
+  const [qText, setQText] = useState('');
+  const [qType, setQType] = useState<QuestionType>(QuestionType.TEXT);
+  const [qRequired, setQRequired] = useState(true);
+  const [qOptions, setQOptions] = useState('');
+  const [addingQuestion, setAddingQuestion] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [deletingQuestionId, setDeletingQuestionId] = useState<string | null>(null);
+  const [deleteQuestionError, setDeleteQuestionError] = useState('');
 
   // Status modal
   const [statusTarget, setStatusTarget] = useState<Job | null>(null);
@@ -340,6 +383,91 @@ export default function EmployerJobsPage() {
     }
   };
 
+  /** Load a job's screening questions into the builder modal. */
+  const openQuestions = async (job: Job) => {
+    setQuestionsTarget(job);
+    setJobQuestions([]);
+    setQuestionsError('');
+    setQText('');
+    setQType(QuestionType.TEXT);
+    setQRequired(true);
+    setQOptions('');
+    setAddError('');
+    setDeleteQuestionError('');
+    setQuestionsLoading(true);
+    try {
+      const res = await apiGet<{ questions: ScreeningQuestion[] }>(
+        endpoints.jobs.questions(job.id),
+      );
+      setJobQuestions(res.questions ?? []);
+    } catch (err) {
+      setQuestionsError(
+        err instanceof ApiRequestError ? err.message : 'Could not load screening questions.',
+      );
+    } finally {
+      setQuestionsLoading(false);
+    }
+  };
+
+  /** Add one screening question (choice types carry an option list). */
+  const submitAddQuestion = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!questionsTarget) return;
+    const text = qText.trim();
+    if (!text) {
+      setAddError('Write the question first.');
+      return;
+    }
+    const isChoice = CHOICE_TYPES.includes(qType);
+    const options = qOptions
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (isChoice && options.length === 0) {
+      setAddError('Choice questions need at least one option (one per line).');
+      return;
+    }
+    setAddingQuestion(true);
+    setAddError('');
+    try {
+      const created = await apiPost<{ question: ScreeningQuestion }>(
+        endpoints.jobs.questions(questionsTarget.id),
+        {
+          question_text: text,
+          question_type: qType,
+          is_required: qRequired,
+          ...(isChoice ? { options } : {}),
+        },
+      );
+      setJobQuestions((prev) =>
+        [...prev, created.question].sort((a, b) => a.position - b.position),
+      );
+      setQText('');
+      setQOptions('');
+      setQRequired(true);
+    } catch (err) {
+      setAddError(err instanceof ApiRequestError ? err.message : 'Could not add the question.');
+    } finally {
+      setAddingQuestion(false);
+    }
+  };
+
+  /** Remove a question (the backend locks this once applications exist). */
+  const submitDeleteQuestion = async (questionId: string) => {
+    setDeletingQuestionId(questionId);
+    setDeleteQuestionError('');
+    try {
+      await apiDelete(endpoints.jobs.question(questionId));
+      setJobQuestions((prev) => prev.filter((row) => row.id !== questionId));
+    } catch (err) {
+      setDeleteQuestionError(
+        err instanceof ApiRequestError ? err.message : 'Could not delete the question.',
+      );
+    } finally {
+      setDeletingQuestionId(null);
+    }
+  };
+
   const openStatus = (job: Job) => {
     const options = NEXT_JOB_STATUSES[job.status];
     setStatusTarget(job);
@@ -541,6 +669,14 @@ export default function EmployerJobsPage() {
                       onClick={() => void openEdit(job)}
                     >
                       Edit
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      title="Screening questions applicants answer before you review them"
+                      onClick={() => void openQuestions(job)}
+                    >
+                      Questions
                     </Button>
                     <Button
                       variant="secondary"
@@ -926,6 +1062,162 @@ export default function EmployerJobsPage() {
             </div>
           )}
         </form>
+      </Modal>
+
+      {/* Screening questions builder */}
+      <Modal
+        open={questionsTarget !== null}
+        title="Screening questions"
+        onClose={() => setQuestionsTarget(null)}
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setQuestionsTarget(null)}>
+            Close
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm text-slate-600">
+              <span className="font-semibold text-slate-800">{questionsTarget?.title}</span>{' '}
+              asks these before you review an application.
+            </p>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Questions lock once the first application arrives, so existing answers stay
+              coherent.
+            </p>
+          </div>
+
+          {questionsLoading ? (
+            <div className="flex items-center gap-3 text-sm text-slate-500">
+              <Spinner /> Loading questions…
+            </div>
+          ) : questionsError ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {questionsError}
+            </div>
+          ) : jobQuestions.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No screening questions yet. Add the first one below.
+            </p>
+          ) : (
+            <ol className="space-y-2">
+              {jobQuestions.map((question, index) => (
+                <li
+                  key={question.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3"
+                  style={{ '--mk-delay': `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-800">
+                        {question.question_text}
+                      </span>
+                      <Badge tone="slate">{humanize(question.question_type)}</Badge>
+                      {question.is_required ? (
+                        <Badge tone="red">Required</Badge>
+                      ) : (
+                        <Badge tone="amber">Optional</Badge>
+                      )}
+                    </div>
+                    {question.options.length > 0 && (
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {question.options.map((option) => (
+                          <li key={option.id}>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                              {option.option_text}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={deletingQuestionId === question.id}
+                    onClick={() => void submitDeleteQuestion(question.id)}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {deleteQuestionError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {deleteQuestionError}
+            </div>
+          )}
+
+          {/* Add question */}
+          <form
+            id="job-question-form"
+            onSubmit={submitAddQuestion}
+            className="space-y-3 border-t border-slate-100 pt-4"
+            noValidate
+          >
+            <h3 className="text-sm font-semibold text-slate-800">Add a question</h3>
+            <Field label="Question" required htmlFor="jq-text">
+              <Input
+                id="jq-text"
+                value={qText}
+                maxLength={2000}
+                onChange={(e) => setQText(e.target.value)}
+                placeholder="How many years of React experience do you have?"
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Answer type" required htmlFor="jq-type">
+                <Select
+                  id="jq-type"
+                  value={qType}
+                  onChange={(e) => setQType(e.target.value as QuestionType)}
+                >
+                  {Object.values(QuestionType).map((value) => (
+                    <option key={value} value={value}>
+                      {humanize(value)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <label className="flex h-full items-center gap-2 self-end pb-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={qRequired}
+                  onChange={(e) => setQRequired(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                />
+                Candidate must answer
+              </label>
+            </div>
+            {CHOICE_TYPES.includes(qType) && (
+              <Field
+                label="Options"
+                required
+                hint="One option per line. Order is preserved on the form."
+                htmlFor="jq-options"
+              >
+                <Textarea
+                  id="jq-options"
+                  rows={3}
+                  value={qOptions}
+                  onChange={(e) => setQOptions(e.target.value)}
+                  placeholder={'Fully remote\nHybrid (2 days in office)'}
+                />
+              </Field>
+            )}
+            {addError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {addError}
+              </div>
+            )}
+            <Button type="submit" loading={addingQuestion}>
+              Add question
+            </Button>
+          </form>
+        </div>
       </Modal>
 
       {/* Status modal */}

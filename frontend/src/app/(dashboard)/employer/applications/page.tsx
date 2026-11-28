@@ -6,10 +6,15 @@
  *   GET   /companies/:id/applications?status=&job_id=&perPage=
  *   PATCH /applications/:id/status { status, reason? }
  *   GET   /applications/:id/history   → { history } (oldest first)
+ *   GET   /jobs/:jobId/questions     screening questions (options embedded)
+ *   GET   /applications/:id/answers   raw answers, joined against the questions
  *
  * The status moves mirror APPLICATION_STATUS_TRANSITIONS on the backend; a
  * terminal application (hired, rejected, withdrawn) has no moves left and the
  * button disables. Each change can carry a reason that lands in the history.
+ * The Answers modal renders one row per question, resolving choice answers
+ * from option ids back to their text and flagging required questions the
+ * candidate never answered.
  */
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -29,7 +34,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
-import { ApplicationSource, ApplicationStatus, JobStatus } from '@/enums';
+import { ApplicationSource, ApplicationStatus, JobStatus, QuestionType } from '@/enums';
 import { formatDate, timeAgo, humanize } from '@/utils/format';
 import type { Job } from '@/types';
 
@@ -55,6 +60,28 @@ interface HistoryRow {
   reason: string | null;
   changed_by: string | null;
   created_at: string;
+}
+
+/** A screening question (options embedded) from GET /jobs/:id/questions. */
+interface ScreeningQuestion {
+  id: string;
+  question_text: string;
+  question_type: QuestionType;
+  is_required: boolean;
+  position: number;
+  options: Array<{ id: string; option_text: string }>;
+}
+
+/** One raw answer row from GET /applications/:id/answers. */
+interface AnswerRow {
+  id: string;
+  question_id: string;
+  answer_text: string | null;
+  answer_number: number | null;
+  answer_boolean: boolean | null;
+  answer_date: string | null;
+  selected_option_id: string | null;
+  selected_option_ids: string[] | null;
 }
 
 /** Mirrors APPLICATION_STATUS_TRANSITIONS (employer side) from the backend. */
@@ -93,6 +120,36 @@ const candidateName = (row: PipelineRow): string =>
   row.jobseeker
     ? `${row.jobseeker.first_name} ${row.jobseeker.last_name}`.trim()
     : 'Candidate';
+
+/** Display text for one answer; null when the candidate skipped it. */
+const formatAnswer = (
+  question: ScreeningQuestion,
+  answer: AnswerRow | undefined,
+): string | null => {
+  if (!answer) return null;
+  switch (question.question_type) {
+    case QuestionType.TEXT:
+      return answer.answer_text;
+    case QuestionType.NUMBER:
+      return answer.answer_number === null ? null : String(answer.answer_number);
+    case QuestionType.BOOLEAN:
+      return answer.answer_boolean === null ? null : answer.answer_boolean ? 'Yes' : 'No';
+    case QuestionType.DATE:
+      return answer.answer_date ? formatDate(answer.answer_date) : null;
+    case QuestionType.SINGLE_CHOICE: {
+      const option = question.options.find((row) => row.id === answer.selected_option_id);
+      return option?.option_text ?? null;
+    }
+    case QuestionType.MULTI_CHOICE: {
+      const texts = (answer.selected_option_ids ?? [])
+        .map((id) => question.options.find((row) => row.id === id)?.option_text)
+        .filter((text): text is string => Boolean(text));
+      return texts.length > 0 ? texts.join(', ') : null;
+    }
+    default:
+      return null;
+  }
+};
 
 export default function EmployerApplicationsPage() {
   const { company, loading: companyLoading, error: companyError } = useCompany();
@@ -140,6 +197,13 @@ export default function EmployerApplicationsPage() {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
+
+  // Screening answers modal
+  const [answersFor, setAnswersFor] = useState<PipelineRow | null>(null);
+  const [answerQuestions, setAnswerQuestions] = useState<ScreeningQuestion[]>([]);
+  const [answerRows, setAnswerRows] = useState<AnswerRow[]>([]);
+  const [answersLoading, setAnswersLoading] = useState(false);
+  const [answersError, setAnswersError] = useState('');
 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -193,6 +257,31 @@ export default function EmployerApplicationsPage() {
       );
     } finally {
       setHistoryLoading(false);
+    }
+  };
+
+  /** Load the job's questions and this application's answers together. */
+  const openAnswers = async (app: PipelineRow) => {
+    setAnswersFor(app);
+    setAnswerQuestions([]);
+    setAnswerRows([]);
+    setAnswersError('');
+    setAnswersLoading(true);
+    try {
+      const [questionsRes, answersRes] = await Promise.all([
+        apiGet<{ questions: ScreeningQuestion[] }>(endpoints.jobs.questions(app.job_id)),
+        apiGet<{ answers: AnswerRow[] }>(endpoints.applications.answers(app.id)),
+      ]);
+      setAnswerQuestions(
+        (questionsRes.questions ?? []).sort((a, b) => a.position - b.position),
+      );
+      setAnswerRows(answersRes.answers ?? []);
+    } catch (err) {
+      setAnswersError(
+        err instanceof ApiRequestError ? err.message : 'Could not load the screening answers.',
+      );
+    } finally {
+      setAnswersLoading(false);
     }
   };
 
@@ -380,6 +469,9 @@ export default function EmployerApplicationsPage() {
                     >
                       Schedule
                     </Link>
+                    <Button variant="secondary" size="sm" onClick={() => void openAnswers(app)}>
+                      Answers
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={() => void openHistory(app)}>
                       History
                     </Button>
@@ -524,6 +616,72 @@ export default function EmployerApplicationsPage() {
                 </li>
               ))}
             </ol>
+          )}
+        </div>
+      </Modal>
+
+      {/* Screening answers modal */}
+      <Modal
+        open={answersFor !== null}
+        title="Screening answers"
+        onClose={() => setAnswersFor(null)}
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setAnswersFor(null)}>
+            Close
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          {answersFor && (
+            <p className="text-sm text-slate-600">
+              <span className="font-semibold text-slate-800">{candidateName(answersFor)}</span>{' '}
+              · {answersFor.job?.title ?? jobTitle.get(answersFor.job_id) ?? 'Job posting'}
+            </p>
+          )}
+
+          {answersLoading ? (
+            <div className="flex items-center gap-3 text-sm text-slate-500">
+              <Spinner /> Loading answers…
+            </div>
+          ) : answersError ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {answersError}
+            </div>
+          ) : answerQuestions.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              This job has no screening questions, so there is nothing to answer.
+            </p>
+          ) : (
+            <dl className="space-y-3">
+              {answerQuestions.map((question, index) => {
+                const answer = answerRows.find((row) => row.question_id === question.id);
+                const text = formatAnswer(question, answer);
+                return (
+                  <div
+                    key={question.id}
+                    className="rounded-xl border border-slate-200 px-4 py-3"
+                    style={{ '--mk-delay': `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
+                  >
+                    <dt className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-semibold text-slate-800">
+                        {question.question_text}
+                      </span>
+                      <Badge tone="slate">{humanize(question.question_type)}</Badge>
+                    </dt>
+                    <dd className="mt-1.5 text-sm">
+                      {text !== null ? (
+                        <span className="text-slate-700">{text}</span>
+                      ) : question.is_required ? (
+                        <span className="font-medium text-red-600">Not answered</span>
+                      ) : (
+                        <span className="text-slate-400">Skipped</span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
           )}
         </div>
       </Modal>
