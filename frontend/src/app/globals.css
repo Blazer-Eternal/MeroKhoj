@@ -13,6 +13,12 @@
   --color-brand-800: #1741b6;
   --color-brand-900: #193a8f;
 
+  /* MeroKhoj 3D hero palette — Midnight Navy / Glacier Blue / Racing Red. */
+  --color-midnight: #031a31;
+  --color-glacier: #8bb9d9;
+  --color-racing: #d62935;
+  --color-racing-deep: #ab1f29;
+
   /* Deep navy for stat bands and display numerals. */
   --color-navy-700: #274b9a;
   --color-navy-800: #1e3a72;
@@ -264,6 +270,34 @@ h6 {
 }
 .mk-menu {
   animation: mk-drop 0.18s ease-out both;
+}
+
+/* 3D hero part labels: the body sits beside its anchor dot, on whichever
+   side the engine picked, and never on top of the part it names. */
+.hero-label-dot {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #8bb9d9;
+  box-shadow: 0 0 0 3px rgba(139, 185, 217, 0.18);
+}
+.hero-label-body {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.hero-label[data-side='left'] .hero-label-body {
+  right: 14px;
+  transform: translateY(calc(-50% + var(--label-nudge, 0px)));
+  text-align: right;
+}
+.hero-label[data-side='right'] .hero-label-body {
+  left: 14px;
+  transform: translateY(calc(-50% + var(--label-nudge, 0px)));
+  text-align: left;
 }
 
 @media (prefers-reduced-motion: reduce) {

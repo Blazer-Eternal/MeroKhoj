@@ -3,10 +3,10 @@ import { serverList } from '@/services/server-api';
 import { TopJobsTabs } from '@/components/home/TopJobsTabs';
 import { TopEmployersStrip } from '@/components/home/TopEmployersStrip';
 import { EverythingYouNeed } from '@/components/home/EverythingYouNeed';
-import { Watermark } from '@/components/home/Watermark';
 import { CountUp } from '@/components/home/CountUp';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { LatestOpenings } from '@/components/home/LatestOpenings';
+import { Hero3D } from '@/components/hero3d/Hero3D';
 import type { Company, Job, JobCategory, Location } from '@/types';
 import { EMPLOYMENT_TYPE_LABELS } from '@/lib/constants';
 import { formatSalaryRange, timeAgo } from '@/utils/format';
@@ -28,6 +28,7 @@ const SearchIcon = () => (
   </svg>
 );
 
+/** Platform counter, dressed for the navy story backdrop. */
 function HeroStat({
   label,
   value,
@@ -39,14 +40,14 @@ function HeroStat({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-brand-600 shadow-sm ring-1 ring-brand-100">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-glacier ring-1 ring-white/20">
         {children}
       </span>
       <div>
-        <p className="font-display text-3xl font-extrabold leading-none text-slate-900">
+        <p className="font-display text-3xl font-extrabold leading-none text-white">
           <CountUp value={value} />
         </p>
-        <p className="mt-1.5 text-sm font-medium text-slate-500">{label}</p>
+        <p className="mt-1.5 text-sm font-medium text-glacier/80">{label}</p>
       </div>
     </div>
   );
@@ -106,31 +107,80 @@ export default async function HomePage() {
     .slice(0, 12);
 
   return (
-    <>
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-brand-50">
-        <Watermark />
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
-            <div>
+    <div className="relative overflow-x-clip">
+      {/* Six one-viewport beats behind the fixed compass scene. */}
+      <Hero3D>
+        {/* Beat 1 — the search */}
+        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-xl">
               <h1
-                className="mk-rise font-display text-4xl font-extrabold leading-[1.1] text-slate-900 sm:text-5xl"
+                className="mk-rise font-display text-4xl font-extrabold leading-[1.1] text-white sm:text-5xl"
                 style={{ '--mk-delay': '40ms' } as React.CSSProperties}
               >
-                Find the job that fits <span className="text-brand-600">your life</span>
+                Find the job that fits <span className="text-glacier">your life</span>
               </h1>
               <p
-                className="mk-rise mt-4 max-w-xl text-lg leading-relaxed text-slate-600"
+                className="mk-rise mt-4 max-w-xl text-lg leading-relaxed text-glacier/90"
                 style={{ '--mk-delay': '120ms' } as React.CSSProperties}
               >
                 Search verified openings across Nepal, save the ones worth coming back to, and
                 follow every application from submitted to offer.
               </p>
 
-              {/* Platform counters */}
-              <div
-                className="mk-rise mt-8 flex flex-wrap gap-x-10 gap-y-5"
+              <form
+                action="/jobs"
+                method="GET"
+                className="mk-rise mt-8 flex max-w-2xl flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-900/5 sm:flex-row"
                 style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+              >
+                <input
+                  type="search"
+                  name="q"
+                  placeholder="Search by title, skill, or organization"
+                  aria-label="Search jobs"
+                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-glacier focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-racing px-6 py-3 font-display text-sm font-bold text-white shadow-sm shadow-racing/30 transition-colors hover:bg-racing-deep"
+                >
+                  <SearchIcon />
+                  Search Job
+                </button>
+              </form>
+
+              <div
+                className="mk-rise mt-5 flex flex-wrap gap-2.5"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                {HERO_CHIPS.map((chip) => (
+                  <Link
+                    key={chip.label}
+                    href={chip.href}
+                    className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-glacier ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                  >
+                    {chip.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Beat 2 — the live board */}
+        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="ml-auto max-w-lg">
+              <p
+                className="mk-rise text-xs font-bold uppercase tracking-wider text-glacier"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                Live on MeroKhoj
+              </p>
+              <div
+                className="mk-rise mt-7 flex flex-wrap gap-x-10 gap-y-6"
+                style={{ '--mk-delay': '120ms' } as React.CSSProperties}
               >
                 <HeroStat label="Live Jobs" value={jobsTotal}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden className="h-5 w-5">
@@ -151,261 +201,310 @@ export default async function HomePage() {
                   </svg>
                 </HeroStat>
               </div>
-
-              {/* Search bar */}
-              <form
-                action="/jobs"
-                method="GET"
-                className="mk-rise mt-8 flex max-w-2xl flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-900/5 sm:flex-row"
-                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              <p
+                className="mk-rise mt-7 max-w-md text-sm leading-relaxed text-glacier/75"
+                style={{ '--mk-delay': '200ms' } as React.CSSProperties}
               >
-                <input
-                  type="search"
-                  name="q"
-                  placeholder="Search by title, skill, or organization"
-                  aria-label="Search jobs"
-                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-300 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-display text-sm font-bold text-white shadow-sm shadow-brand-600/25 transition-colors hover:bg-brand-700"
-                >
-                  <SearchIcon />
-                  Search Job
-                </button>
-              </form>
-
-              {/* Quick filters */}
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                {HERO_CHIPS.map((chip) => (
-                  <Link
-                    key={chip.label}
-                    href={chip.href}
-                    className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-brand-100 transition-colors hover:bg-brand-100"
-                  >
-                    {chip.label}
-                  </Link>
-                ))}
-              </div>
+                Updated the moment employers publish, so what you see is open right now.
+              </p>
             </div>
+          </div>
+        </section>
 
-            {/* Product visual: live matches over big brand type. Static on
-                purpose — the left column already staggers in, and animating
-                transform on this shadow-heavy absolute stack costs a frame
-                the hero does not need. */}
-            <div className="relative hidden h-[440px] lg:block" aria-hidden>
-              <div className="absolute right-0 top-2 select-none text-right font-display text-7xl font-black leading-[0.9] text-brand-200">
-                FIND
-                <br />
-                YOURS
-              </div>
+        {/* Beat 3 — exploded: what the board is made of */}
+        <section className="flex h-screen flex-col justify-start overflow-hidden px-4 pt-28 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-lg">
+              <h2
+                className="mk-rise font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                Every part works for you
+              </h2>
+              <p
+                className="mk-rise mt-3 text-base leading-relaxed text-glacier/85"
+                style={{ '--mk-delay': '120ms' } as React.CSSProperties}
+              >
+                Verified listings, one-click applications, and every detail you need before you
+                apply.
+              </p>
+            </div>
+          </div>
+        </section>
 
-              {firstJob && (
-                <div className="absolute left-0 top-24 w-80 rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
-                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
-                      New match
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400">
-                      {timeAgo(firstJob.published_at ?? firstJob.created_at)}
-                    </span>
-                  </div>
-                  <p className="mt-3 line-clamp-1 font-display text-base font-bold text-slate-900">
-                    {firstJob.title}
-                  </p>
-                  <p className="mt-1 truncate text-sm text-slate-500">
-                    {firstCompany?.name ?? 'MeroKhoj employer'} ·{' '}
-                    {firstJob.job_location?.city ?? firstJob.location ?? 'Remote'}
-                  </p>
-                  <div className="mt-4 flex items-center gap-2">
-                    <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
-                      {EMPLOYMENT_TYPE_LABELS[firstJob.employment_type] ?? firstJob.employment_type}
-                    </span>
-                    <span className="truncate rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
-                      {formatSalaryRange(firstJob.salary_min, firstJob.salary_max, firstJob.salary_currency)}
-                    </span>
-                    <Link
-                      href={`/jobs/${firstJob.id}`}
-                      className="ml-auto shrink-0 text-sm font-bold text-brand-600"
-                    >
-                      View
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {secondJob && (
-                <div className="absolute right-0 top-56 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-                  <p className="line-clamp-1 text-sm font-bold text-slate-900">{secondJob.title}</p>
-                  <p className="mt-1 truncate text-xs text-slate-500">
-                    {secondCompany?.name ?? 'MeroKhoj employer'} ·{' '}
-                    {secondJob.job_location?.city ?? secondJob.location ?? 'Remote'}
-                  </p>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700">
-                      Applications open
-                    </span>
-                    <Link href={`/jobs/${secondJob.id}`} className="text-xs font-bold text-brand-600">
-                      View
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* Application pipeline — the promise the copy makes, shown */}
-              <div className="absolute bottom-6 left-4 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Your application
-                </p>
-                <div className="mt-3 flex items-center">
+        {/* Beat 4 — exploded: the application pipeline */}
+        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-md">
+              <h2
+                className="mk-rise font-display text-3xl font-extrabold text-white sm:text-4xl"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                From submitted to offer
+              </h2>
+              <p
+                className="mk-rise mt-3 text-base leading-relaxed text-glacier/85"
+                style={{ '--mk-delay': '120ms' } as React.CSSProperties}
+              >
+                Follow every application in one place. You always know where you stand.
+              </p>
+              <div
+                className="mk-rise mt-8"
+                style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+              >
+                <div className="flex items-center">
                   {['Applied', 'Interview', 'Offer'].map((step, index) => (
                     <div key={step} className="flex flex-1 items-center last:flex-none">
                       <span
                         className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-black ${
                           index === 0
-                            ? 'bg-brand-600 text-white'
+                            ? 'bg-racing text-white'
                             : index === 1
-                              ? 'bg-brand-100 text-brand-700'
-                              : 'bg-slate-100 text-slate-400'
+                              ? 'bg-white/15 text-glacier'
+                              : 'bg-white/10 text-white/50'
                         }`}
                       >
                         {index + 1}
                       </span>
                       {index < 2 && (
-                        <span
-                          className={`h-0.5 flex-1 ${index === 0 ? 'bg-brand-600' : 'bg-slate-200'}`}
-                        />
+                        <span className={`h-0.5 flex-1 ${index === 0 ? 'bg-racing' : 'bg-white/20'}`} />
                       )}
                     </div>
                   ))}
                 </div>
-                <div className="mt-2 flex justify-between text-[11px] font-semibold text-slate-500">
-                  <span className="text-brand-700">Applied</span>
+                <div className="mt-2 flex justify-between text-[11px] font-semibold text-glacier/75">
+                  <span className="font-bold text-glacier">Applied</span>
                   <span>Interview</span>
                   <span>Offer</span>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
 
-              <div className="absolute bottom-24 right-2 flex items-center gap-2 rounded-full bg-white px-4 py-2.5 shadow-lg ring-1 ring-slate-900/5">
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-accent-500 text-white">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden className="h-3 w-3">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 10.5l3.2 3.2L15 7" />
-                  </svg>
-                </span>
-                <span className="text-xs font-bold text-slate-700">Free for jobseekers</span>
+        {/* Beat 5 — reassembled: live matches from the board */}
+        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="ml-auto w-full max-w-sm">
+              <h2
+                className="mk-rise font-display text-3xl font-extrabold text-white sm:text-4xl"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                Live matches
+              </h2>
+              <p
+                className="mk-rise mt-3 text-base text-glacier/85"
+                style={{ '--mk-delay': '120ms' } as React.CSSProperties}
+              >
+                Roles from verified employers, newest first.
+              </p>
+              <div className="mt-6 space-y-4">
+                {firstJob && (
+                  <div
+                    className="mk-rise rounded-xl border border-slate-200 bg-white p-5 shadow-xl"
+                    style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
+                        New match
+                      </span>
+                      <span className="shrink-0 text-xs text-slate-400">
+                        {timeAgo(firstJob.published_at ?? firstJob.created_at)}
+                      </span>
+                    </div>
+                    <p className="mt-3 line-clamp-1 font-display text-base font-bold text-slate-900">
+                      {firstJob.title}
+                    </p>
+                    <p className="mt-1 truncate text-sm text-slate-500">
+                      {firstCompany?.name ?? 'MeroKhoj employer'} ·{' '}
+                      {firstJob.job_location?.city ?? firstJob.location ?? 'Remote'}
+                    </p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
+                        {EMPLOYMENT_TYPE_LABELS[firstJob.employment_type] ?? firstJob.employment_type}
+                      </span>
+                      <span className="truncate rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
+                        {formatSalaryRange(firstJob.salary_min, firstJob.salary_max, firstJob.salary_currency)}
+                      </span>
+                      <Link
+                        href={`/jobs/${firstJob.id}`}
+                        className="ml-auto shrink-0 text-sm font-bold text-brand-600"
+                      >
+                        View
+                      </Link>
+                    </div>
+                  </div>
+                )}
+                {secondJob && (
+                  <div
+                    className="mk-rise rounded-xl border border-slate-200 bg-white p-4 shadow-lg"
+                    style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+                  >
+                    <p className="line-clamp-1 text-sm font-bold text-slate-900">{secondJob.title}</p>
+                    <p className="mt-1 truncate text-xs text-slate-500">
+                      {secondCompany?.name ?? 'MeroKhoj employer'} ·{' '}
+                      {secondJob.job_location?.city ?? secondJob.location ?? 'Remote'}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700">
+                        Applications open
+                      </span>
+                      <Link href={`/jobs/${secondJob.id}`} className="text-xs font-bold text-brand-600">
+                        View
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Top employers */}
-      <TopEmployersStrip companies={companies} />
-
-      {/* Top jobs */}
-      <TopJobsTabs jobs={jobs} companies={companies} />
-
-      {/* Browse by function */}
-      <section className="bg-slate-50">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold text-slate-900">
-                Browse by Function
+        {/* Beat 6 — the close */}
+        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-xl">
+              <h2
+                className="mk-rise font-display text-3xl font-extrabold text-white sm:text-4xl"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                Free for jobseekers
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Every field, one click from the live board.
+              <p
+                className="mk-rise mt-3 text-lg leading-relaxed text-glacier/85"
+                style={{ '--mk-delay': '120ms' } as React.CSSProperties}
+              >
+                Searching, saving and applying on MeroKhoj costs nothing.
+              </p>
+              <div
+                className="mk-rise mt-7 flex flex-wrap gap-3"
+                style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+              >
+                <Link
+                  href="/register"
+                  className="rounded-lg bg-racing px-6 py-3 font-display text-sm font-bold text-white transition-colors hover:bg-racing-deep"
+                >
+                  Create your free profile
+                </Link>
+                <Link
+                  href="/employer"
+                  className="rounded-lg border border-white/25 px-6 py-3 font-display text-sm font-bold text-white transition-colors hover:bg-white/10"
+                >
+                  Employer login
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </Hero3D>
+
+      {/* Everything below the story: opaque, above the fixed canvas. */}
+      <div className="relative z-10 bg-white">
+        {/* Top employers */}
+        <TopEmployersStrip companies={companies} />
+
+        {/* Top jobs */}
+        <TopJobsTabs jobs={jobs} companies={companies} />
+
+        {/* Browse by function */}
+        <section className="bg-slate-50">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+            <div className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                  Browse by Function
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Every field, one click from the live board.
+                </p>
+              </div>
+              <Link
+                href="/job-categories"
+                className="text-sm font-bold text-brand-600 hover:text-brand-700"
+              >
+                View all
+              </Link>
+            </div>
+            <CategoryTiles categories={featuredCategories} counts={categoryCounts} />
+          </div>
+        </section>
+
+        {/* Latest openings */}
+        <section className="bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+            <div className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                  Latest openings
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  The most recently published roles, newest first.
+                </p>
+              </div>
+              <Link href="/jobs" className="text-sm font-bold text-brand-600 hover:text-brand-700">
+                View all
+              </Link>
+            </div>
+            <LatestOpenings jobs={latest} />
+          </div>
+        </section>
+
+        {/* Jobseeker value band */}
+        <EverythingYouNeed
+          title={
+            <>
+              Everything you need to land <span className="text-brand-600">the right role</span>
+            </>
+          }
+          body="Build one profile, apply with a click, and follow every application from submitted to decision. Searching, saving and applying on MeroKhoj costs nothing."
+          cta={{ href: '/register', label: 'Create your free profile' }}
+          stat={{ value: '0', label: 'Fees for jobseekers — no premium tier, no paywalled listings' }}
+          points={[
+            'One profile that carries your experience, education and skills',
+            'Apply to any opening without retyping your details',
+            'Track every application from submitted to decision in one place',
+            'Save the roles worth coming back to and get alerted when they change',
+          ]}
+        />
+
+        {/* Employer CTA */}
+        <section className="bg-brand-50">
+          <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="font-display text-3xl font-extrabold text-slate-900">
+                Hiring? Your next teammate is already searching.
+              </h2>
+              <p className="mt-2 max-w-xl text-slate-600">
+                Create an employer account, verify your company, and publish your first job. The
+                first posting is on us.
               </p>
             </div>
-            <Link
-              href="/job-categories"
-              className="text-sm font-bold text-brand-600 hover:text-brand-700"
-            >
-              View all
-            </Link>
-          </div>
-          <CategoryTiles categories={featuredCategories} counts={categoryCounts} />
-        </div>
-      </section>
-
-      {/* Latest openings */}
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold text-slate-900">
-                Latest openings
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                The most recently published roles, newest first.
-              </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/register"
+                className="rounded-lg bg-brand-600 px-6 py-3 font-display text-sm font-bold text-white shadow-sm shadow-brand-600/25 transition-colors hover:bg-brand-700"
+              >
+                Post a job
+              </Link>
+              <Link
+                href="/employer"
+                className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-display text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Employer login
+              </Link>
             </div>
-            <Link
-              href="/jobs"
-              className="text-sm font-bold text-brand-600 hover:text-brand-700"
-            >
-              View all
-            </Link>
           </div>
-          <LatestOpenings jobs={latest} />
-        </div>
-      </section>
+        </section>
 
-      {/* Jobseeker value band */}
-      <EverythingYouNeed
-        title={
-          <>
-            Everything you need to land <span className="text-brand-600">the right role</span>
-          </>
-        }
-        body="Build one profile, apply with a click, and follow every application from submitted to decision. Searching, saving and applying on MeroKhoj costs nothing."
-        cta={{ href: '/register', label: 'Create your free profile' }}
-        stat={{ value: '0', label: 'Fees for jobseekers — no premium tier, no paywalled listings' }}
-        points={[
-          'One profile that carries your experience, education and skills',
-          'Apply to any opening without retyping your details',
-          'Track every application from submitted to decision in one place',
-          'Save the roles worth coming back to and get alerted when they change',
-        ]}
-      />
-
-      {/* Employer CTA */}
-      <section className="bg-brand-50">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="font-display text-3xl font-extrabold text-slate-900">
-              Hiring? Your next teammate is already searching.
-            </h2>
-            <p className="mt-2 max-w-xl text-slate-600">
-              Create an employer account, verify your company, and publish your first job. The
-              first posting is on us.
+        {failed && (
+          <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Live listings are unavailable right now. Please try again in a moment.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/register"
-              className="rounded-lg bg-brand-600 px-6 py-3 font-display text-sm font-bold text-white shadow-sm shadow-brand-600/25 transition-colors hover:bg-brand-700"
-            >
-              Post a job
-            </Link>
-            <Link
-              href="/employer"
-              className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-display text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              Employer login
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {failed && (
-        <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Live listings are unavailable right now. Please try again in a moment.
-          </p>
-        </div>
-      )}
-    </>
+        )}
+      </div>
+    </div>
   );
 }

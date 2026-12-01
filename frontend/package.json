@@ -13,6 +13,7 @@
     "next": "15.5.29",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "^0.187.0",
     "zod": "3.25.76"
   },
   "devDependencies": {
@@ -20,6 +21,7 @@
     "@types/node": "22.10.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "^0.187.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
     "tailwindcss": "4.3.4",
