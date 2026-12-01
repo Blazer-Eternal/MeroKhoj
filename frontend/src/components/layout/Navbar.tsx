@@ -12,6 +12,7 @@ import { MegaPanel } from './MegaPanel';
 const navLinks = [
   { href: '/companies', label: 'Companies' },
   { href: '/job-categories', label: 'Categories' },
+  { href: '/salary-insights', label: 'Salaries' },
   { href: '/job-alerts', label: 'Job Alerts' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },

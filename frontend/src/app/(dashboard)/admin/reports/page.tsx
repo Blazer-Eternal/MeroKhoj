@@ -11,7 +11,7 @@
  * optional reason is written to the audit trail with the transition.
  */
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApiList } from '@/hooks/use-api-list';
 import { apiPatch, ApiRequestError } from '@/services/api-client';
 import { endpoints, withQuery } from '@/services/api-endpoints';
@@ -28,7 +28,8 @@ import {
 } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
 import { ReportEntityType, ReportStatus } from '@/enums';
-import { timeAgo } from '@/utils/format';
+import type { AdminUserRow } from '@/types';
+import { displayName, timeAgo } from '@/utils/format';
 
 /** Row as the API returns it (the shared `Report` type uses older names). */
 interface ReportRow {
@@ -60,6 +61,15 @@ export default function AdminReportsPage() {
   const reports = useApiList<ReportRow>(
     withQuery(endpoints.admin.reports.list, { status, perPage: 100 }),
   );
+  // Actor ids display as names when the account is still on the platform.
+  const users = useApiList<AdminUserRow>(withQuery(endpoints.admin.users, { perPage: 100 }));
+  const actorNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of users.data) map.set(row.id, displayName(row));
+    return map;
+  }, [users.data]);
+  const actorLabel = (id: string | null): string | null =>
+    id ? (actorNames.get(id) ?? id.slice(0, 8)) : null;
 
   const [target, setTarget] = useState<ReportRow | null>(null);
   const [decision, setDecision] = useState<ReportStatus.RESOLVED | ReportStatus.DISMISSED>(
@@ -189,7 +199,7 @@ export default function AdminReportsPage() {
                       </p>
                     )}
                     <p className="mt-1.5 text-xs text-slate-400">
-                      Reporter {report.reported_by.slice(0, 8)} · target{' '}
+                      Reporter {actorLabel(report.reported_by)} · target{' '}
                       {entityHref ? (
                         <Link
                           href={entityHref}
@@ -206,7 +216,7 @@ export default function AdminReportsPage() {
                     {!open && report.resolved_at && (
                       <p className="mt-1 text-xs text-slate-400">
                         Closed {timeAgo(report.resolved_at)}
-                        {report.resolved_by ? ` by ${report.resolved_by.slice(0, 8)}` : ''}
+                        {report.resolved_by ? ` by ${actorLabel(report.resolved_by)}` : ''}
                       </p>
                     )}
                   </div>

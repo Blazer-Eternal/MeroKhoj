@@ -342,9 +342,16 @@ export interface Interview {
 export interface InterviewFeedback {
   id: string;
   interview_id: string;
-  author_id: string | null;
-  rating: number | null;
+  reviewer_id: string;
+  /** Integer 1-5, or null when the reviewer skipped that axis. */
+  communication_score: number | null;
+  technical_score: number | null;
+  cultural_fit_score: number | null;
+  overall_score: number | null;
+  strengths: string | null;
+  weaknesses: string | null;
   comments: string | null;
+  recommendation: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -536,7 +543,42 @@ export interface AdminUserRow extends PublicUser {
   roles: RoleName[];
 }
 
-// ---- dashboard payloads (GET /dashboard/{employer,admin}) ----------------
+// ---- dashboard payloads (GET /dashboard/{jobseeker,employer,admin}) -------
+export interface JobseekerDashboard {
+  stats: {
+    applications: number;
+    savedJobs: number;
+    activeAlerts: number;
+    unreadNotifications: number;
+  };
+  profile: {
+    exists: boolean;
+    educations: number;
+    experiences: number;
+    resumes: number;
+    /** 0-100 — headline, summary and one of each credential each weigh in. */
+    completion: number;
+  };
+  recommendedJobs: Array<{
+    id: string;
+    title: string;
+    company_name: string | null;
+    location: string | null;
+    employment_type: string;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string;
+    published_at: string | null;
+  }>;
+  recentApplications: Array<{
+    id: string;
+    job_id: string;
+    job_title: string | null;
+    status: ApplicationStatus;
+    applied_at: string;
+  }>;
+}
+
 export interface EmployerDashboard {
   company: {
     id: string;

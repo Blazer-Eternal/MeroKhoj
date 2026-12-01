@@ -46,6 +46,7 @@ export const NAV_BY_AREA: Record<DashboardArea, NavItem[]> = {
     { href: '/employer/applications', label: 'Applicants', icon: 'envelope' },
     { href: '/employer/interviews', label: 'Interviews', icon: 'calendar' },
     { href: '/employer/hiring', label: 'Hiring', icon: 'check-circle' },
+    { href: '/employer/analytics', label: 'Analytics', icon: 'chart' },
     { href: '/employer/talent-roster', label: 'Talent Roster', icon: 'star' },
     { href: '/employer/notifications', label: 'Notifications', icon: 'speaker' },
     { href: '/employer/billing', label: 'Billing', icon: 'card' },
@@ -54,6 +55,7 @@ export const NAV_BY_AREA: Record<DashboardArea, NavItem[]> = {
   ],
   admin: [
     { href: '/admin/dashboard', label: 'Dashboard', icon: 'grid' },
+    { href: '/admin/analytics', label: 'Analytics', icon: 'chart' },
     { href: '/admin/users', label: 'Users', icon: 'user' },
     { href: '/admin/companies', label: 'Companies', icon: 'building' },
     { href: '/admin/company-verifications', label: 'Verifications', icon: 'shield-check' },

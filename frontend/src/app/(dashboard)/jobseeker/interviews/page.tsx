@@ -3,10 +3,15 @@
 /**
  * Interviews — real list from GET /interviews (scoped server-side to this
  * jobseeker's applications). Upcoming first, then the past record.
+ *
+ * The applicant may answer an invitation: SCHEDULED/RESCHEDULED → CONFIRMED
+ * or CANCELLED via PATCH /interviews/:id/status (backend allows the
+ * interviewee the same transitions as the employer for their own talks).
  */
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApiList } from '@/hooks/use-api-list';
+import { apiPatch, ApiRequestError } from '@/services/api-client';
 import { endpoints } from '@/services/api-endpoints';
 import { StatusBadge, Spinner, EmptyState, Badge } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
@@ -34,8 +39,23 @@ const formatWhen = (iso: string) =>
     timeStyle: 'short',
   });
 
-function InterviewRow({ interview }: { interview: Interview }) {
+/** Statuses where the invitee may still answer (confirm or decline). */
+const RESPONDABLE: InterviewStatus[] = [
+  InterviewStatus.SCHEDULED,
+  InterviewStatus.RESCHEDULED,
+];
+
+function InterviewRow({
+  interview,
+  onRespond,
+  busy,
+}: {
+  interview: Interview;
+  onRespond: (interview: Interview, next: InterviewStatus) => void;
+  busy: boolean;
+}) {
   const job = interview.application?.job;
+  const respondable = RESPONDABLE.includes(interview.status);
 
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 py-4">
@@ -74,7 +94,29 @@ function InterviewRow({ interview }: { interview: Interview }) {
           <p className="mt-2 max-w-2xl text-sm text-slate-500">{interview.notes}</p>
         )}
       </div>
-      <StatusBadge kind="interview" value={interview.status} />
+      <div className="flex flex-col items-end gap-2">
+        <StatusBadge kind="interview" value={interview.status} />
+        {respondable && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onRespond(interview, InterviewStatus.CONFIRMED)}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onRespond(interview, InterviewStatus.CANCELLED)}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Decline
+            </button>
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -83,6 +125,32 @@ export default function InterviewsPage() {
   const interviews = useApiList<Interview>(endpoints.interviews.list, {
     query: { perPage: 100 },
   });
+  const [busyId, setBusyId] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** Confirm or decline an invitation (PATCH /interviews/:id/status). */
+  const respond = async (interview: Interview, next: InterviewStatus) => {
+    setBusyId(interview.id);
+    setMsg(null);
+    try {
+      await apiPatch(endpoints.interviews.status(interview.id), { status: next });
+      setMsg({
+        ok: true,
+        text:
+          next === InterviewStatus.CONFIRMED
+            ? 'Interview confirmed. See you there.'
+            : 'Interview declined. The employer has been notified.',
+      });
+      interviews.refetch();
+    } catch (err) {
+      setMsg({
+        ok: false,
+        text: err instanceof ApiRequestError ? err.message : 'Could not update the interview.',
+      });
+    } finally {
+      setBusyId('');
+    }
+  };
 
   const { upcoming, past } = useMemo(() => {
     const now = Date.now();
@@ -106,6 +174,18 @@ export default function InterviewsPage() {
           Every scheduled conversation with an employer, in one place.
         </p>
       </header>
+
+      {msg && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            msg.ok
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
 
       {interviews.loading ? (
         <div className="card flex items-center gap-2 text-sm text-slate-500">
@@ -136,7 +216,12 @@ export default function InterviewsPage() {
               <h2 className="mb-2 text-lg font-bold text-slate-900">Upcoming</h2>
               <ul className="divide-y divide-slate-100">
                 {upcoming.map((interview) => (
-                  <InterviewRow key={interview.id} interview={interview} />
+                  <InterviewRow
+                    key={interview.id}
+                    interview={interview}
+                    onRespond={(row, next) => void respond(row, next)}
+                    busy={busyId === interview.id}
+                  />
                 ))}
               </ul>
             </section>
@@ -150,7 +235,12 @@ export default function InterviewsPage() {
               <h2 className="mb-2 text-lg font-bold text-slate-900">Past</h2>
               <ul className="divide-y divide-slate-100">
                 {past.map((interview) => (
-                  <InterviewRow key={interview.id} interview={interview} />
+                  <InterviewRow
+                    key={interview.id}
+                    interview={interview}
+                    onRespond={(row, next) => void respond(row, next)}
+                    busy={busyId === interview.id}
+                  />
                 ))}
               </ul>
             </section>

@@ -67,6 +67,12 @@ class InterviewRepository {
       as: 'application',
       attributes: ['id', 'job_id', 'jobseeker_id', 'status'],
       ...(params.jobseekerId ? { where: { jobseeker_id: params.jobseekerId } } : {}),
+      // A scope filter must INNER-JOIN: with required=false Sequelize wraps
+      // (applications INNER JOIN jobs…) as a derived table LEFT-joined to
+      // interviews, so out-of-scope rows return with application = null
+      // instead of being excluded. Unscoped (admin) keeps the left join so a
+      // dangling application_id can never hide a row.
+      ...(params.jobseekerId || params.companyIds ? { required: true } : {}),
       include: [
         jobInclude,
         {
@@ -96,6 +102,10 @@ class InterviewRepository {
           model: Application,
           as: 'application',
           attributes: ['id', 'job_id', 'jobseeker_id'],
+          // The company filter lives on the nested job include; required here
+          // keeps it a true filter instead of a LEFT-JOINed derived table
+          // (same leak as listScoped).
+          required: true,
           include: [
             {
               model: Job,

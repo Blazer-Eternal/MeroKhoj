@@ -6,6 +6,7 @@ const columns = [
     links: [
       { href: '/jobs', label: 'Browse jobs' },
       { href: '/job-categories', label: 'Job categories' },
+      { href: '/salary-insights', label: 'Salary insights' },
       { href: '/job-alerts', label: 'Job alerts' },
       { href: '/register', label: 'Create account' },
     ],

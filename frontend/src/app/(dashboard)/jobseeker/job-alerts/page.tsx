@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * Job alerts manager — list/create/edit/pause/delete.
+ * Job alerts manager — list/create/edit/pause/delete + a dry-run "Test match"
+ * that previews what the matcher would pick up right now (no notification).
  * Taxonomy fields are ids (location_id, category_id) per createJobAlertSchema.
  */
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useApiList } from '@/hooks/use-api-list';
 import { apiPost, apiPatch, apiDelete, apiCollection, ApiRequestError } from '@/services/api-client';
@@ -23,6 +25,15 @@ const EMPTY = {
   frequency: JobAlertFrequency.DAILY as JobAlertFrequency,
 };
 
+/** One row of POST /job-alerts/:id/test → { matches }. */
+interface AlertMatch {
+  id: string;
+  title: string;
+  /** 0-100 relevance score from the shared candidate matcher. */
+  score: number;
+  published_at: string | null;
+}
+
 export default function JobAlertsPage() {
   const alerts = useApiList<JobAlert>(endpoints.jobAlerts.list, { query: { perPage: 100 } });
   const [locations, setLocations] = useState<GeoLocation[]>([]);
@@ -34,6 +45,12 @@ export default function JobAlertsPage() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState('');
+
+  // Test-run results (POST /job-alerts/:id/test → { matches }).
+  const [testingId, setTestingId] = useState('');
+  const [testFor, setTestFor] = useState<JobAlert | null>(null);
+  const [testMatches, setTestMatches] = useState<AlertMatch[] | null>(null);
+  const [testError, setTestError] = useState('');
 
   useEffect(() => {
     void (async () => {
@@ -134,6 +151,27 @@ export default function JobAlertsPage() {
     }
   };
 
+  /** Dry-run the matcher: which live jobs would this alert pick up right now? */
+  const runTest = async (alert: JobAlert) => {
+    setTestingId(alert.id);
+    setTestFor(alert);
+    setTestMatches(null);
+    setTestError('');
+    try {
+      const res = await apiPost<{ matches: AlertMatch[] }>(
+        endpoints.jobAlerts.test(alert.id),
+        {},
+      );
+      setTestMatches(res.matches);
+    } catch (err) {
+      setTestError(
+        err instanceof ApiRequestError ? err.message : 'Could not run the test.',
+      );
+    } finally {
+      setTestingId('');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -189,6 +227,14 @@ export default function JobAlertsPage() {
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={testingId === alert.id}
+                  onClick={() => void runTest(alert)}
+                >
+                  Test match
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -294,6 +340,64 @@ export default function JobAlertsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Test-run results — dry-run of the matcher, no notification sent */}
+      <Modal
+        open={testFor !== null}
+        title={`Test match${testFor ? ` · ${testFor.name}` : ''}`}
+        onClose={() => setTestFor(null)}
+        footer={
+          <Button variant="secondary" onClick={() => setTestFor(null)}>
+            Close
+          </Button>
+        }
+      >
+        {testError ? (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {testError}
+          </div>
+        ) : testMatches === null ? (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Running the matcher against live postings…
+          </div>
+        ) : testMatches.length === 0 ? (
+          <p className="text-sm text-slate-600">
+            No live postings match this alert right now. New jobs posted later will be
+            checked against the same criteria.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              {testMatches.length} live posting{testMatches.length === 1 ? '' : 's'} would
+              match. Nothing was sent — this is a dry run.
+            </p>
+            <ul className="space-y-2">
+              {testMatches.map((match) => (
+                <li
+                  key={match.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      href={`/jobs/${match.id}`}
+                      onClick={() => setTestFor(null)}
+                      className="block truncate text-sm font-medium text-slate-800 hover:text-brand-600"
+                    >
+                      {match.title}
+                    </Link>
+                    {match.published_at && (
+                      <p className="text-xs text-slate-400">
+                        Posted {timeAgo(match.published_at)}
+                      </p>
+                    )}
+                  </div>
+                  <Badge tone="blue">{Math.round(match.score)}% fit</Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Modal>
     </div>
   );

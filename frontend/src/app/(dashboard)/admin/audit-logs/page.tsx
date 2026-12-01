@@ -5,16 +5,19 @@
  * and after it.
  *
  *   GET /audit-logs?action=&entity_type=
+ *   GET /audit-logs/entity/:entityType/:entityId   (per-record drill-down)
  *
  * The query schema only knows action/entity_type/entity_id/user_id (page and
  * perPage are stripped), so the response is always the full matching set and
  * this page reveals rows 50 at a time. Filter options are collected from an
- * unfiltered copy of the same feed.
+ * unfiltered copy of the same feed. Each row with an entity id opens the
+ * record's full trail (oldest first) in the drill-down modal.
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useApiList } from '@/hooks/use-api-list';
+import { apiGet, ApiRequestError } from '@/services/api-client';
 import { endpoints, withQuery } from '@/services/api-endpoints';
-import { Button, Badge, Field, Input, Select, Spinner, EmptyState } from '@/components/ui';
+import { Button, Badge, Field, Input, Select, Spinner, EmptyState, Modal } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
 import type { AdminUserRow } from '@/types';
 import { displayName, timeAgo } from '@/utils/format';
@@ -50,6 +53,39 @@ export default function AdminAuditLogsPage() {
 
   const [expandedId, setExpandedId] = useState('');
   const [shown, setShown] = useState(50);
+
+  // Entity drill-down (GET /audit-logs/entity/:type/:id).
+  const [entityTarget, setEntityTarget] = useState<{
+    type: string;
+    id: string;
+  } | null>(null);
+  const [entityLogs, setEntityLogs] = useState<AuditLogRow[] | null>(null);
+  const [entityError, setEntityError] = useState('');
+  const [entityLoading, setEntityLoading] = useState(false);
+
+  const openEntityHistory = async (type: string, id: string) => {
+    setEntityTarget({ type, id });
+    setEntityLogs(null);
+    setEntityError('');
+    setEntityLoading(true);
+    try {
+      const res = await apiGet<{ logs: AuditLogRow[] }>(
+        endpoints.admin.auditLogs.byEntity(type, id),
+      );
+      // Oldest first: the trail reads as a story, not a stack.
+      setEntityLogs(
+        [...(res.logs ?? [])].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+        ),
+      );
+    } catch (err) {
+      setEntityError(
+        err instanceof ApiRequestError ? err.message : 'Could not load this entity history.',
+      );
+    } finally {
+      setEntityLoading(false);
+    }
+  };
 
   const catalog = useApiList<AuditLogRow>(endpoints.admin.auditLogs.list);
   const logs = useApiList<AuditLogRow>(
@@ -230,6 +266,15 @@ export default function AdminAuditLogsPage() {
                     >
                       {isOpen ? 'Hide changes' : 'Show changes'}
                     </Button>
+                    {log.entity_id && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void openEntityHistory(log.entity_type, log.entity_id!)}
+                      >
+                        Entity history
+                      </Button>
+                    )}
                   </div>
 
                   <p className="mt-2 text-sm text-slate-500">
@@ -310,6 +355,86 @@ export default function AdminAuditLogsPage() {
           )}
         </>
       )}
+
+      {/* Entity drill-down: every recorded action on one record, oldest first */}
+      <Modal
+        open={entityTarget !== null}
+        title={
+          entityTarget
+            ? `History · ${humanize(entityTarget.type)} ${shortId(entityTarget.id)}`
+            : 'History'
+        }
+        onClose={() => setEntityTarget(null)}
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setEntityTarget(null)}>
+            Close
+          </Button>
+        }
+      >
+        {entityLoading ? (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Loading history…
+          </div>
+        ) : entityError ? (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {entityError}
+          </div>
+        ) : entityLogs && entityLogs.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            No audit entries recorded for this entity.
+          </p>
+        ) : (
+          entityLogs && (
+            <ol className="space-y-4">
+              {entityLogs.map((entry) => {
+                const before = isObject(entry.old_values) ? entry.old_values : null;
+                const after = isObject(entry.new_values) ? entry.new_values : null;
+                const changed = [
+                  ...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]),
+                ];
+                return (
+                  <li key={entry.id} className="border-l-2 border-brand-200 pl-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="blue">{entry.action}</Badge>
+                      <span className="text-xs text-slate-500">
+                        {actorLabel(entry.user_id)}
+                      </span>
+                      <span
+                        className="text-xs text-slate-400"
+                        title={new Date(entry.created_at).toLocaleString()}
+                      >
+                        {timeAgo(entry.created_at)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {changed.length > 0
+                        ? `Changed: ${changed.join(', ')}`
+                        : 'No value changes recorded'}
+                    </p>
+                    {changed.length > 0 && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {changed.map((key) => (
+                          <div key={key} className="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                            <span className="font-semibold text-slate-700">{key}</span>
+                            <p className="mt-0.5 break-all text-slate-500">
+                              {JSON.stringify(before?.[key] ?? null)}
+                              {' → '}
+                              <span className="text-slate-700">
+                                {JSON.stringify(after?.[key] ?? null)}
+                              </span>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )
+        )}
+      </Modal>
     </div>
   );
 }

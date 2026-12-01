@@ -761,10 +761,15 @@ const main = async (): Promise<void> => {
   const platformAsEmployer = await get('/analytics/platform', employer.token);
   check('employers cannot read platform analytics (403)', platformAsEmployer.status === 403, String(platformAsEmployer.status));
 
-  const jobStatsHttp = await get(`/analytics/jobs/${busiestJob.id}`, employer.token);
+  // The employer HTTP checks must use the EMPLOYER'S OWN busiest job:
+  // platform.jobs[0] is platform-wide, and reading another company's job
+  // analytics is correctly 403 (the ranking can point anywhere — e.g. the
+  // workflow runs pushed a job at a different company to the top).
+  const busiestOwnJob = company.jobs[0] ?? busiestJob;
+  const jobStatsHttp = await get(`/analytics/jobs/${busiestOwnJob.id}`, employer.token);
   check('employer can read its own job analytics', jobStatsHttp.status === 200, String(jobStatsHttp.status));
 
-  const jobStatsAsJobseeker = await get(`/analytics/jobs/${busiestJob.id}`, jobseeker.token);
+  const jobStatsAsJobseeker = await get(`/analytics/jobs/${busiestOwnJob.id}`, jobseeker.token);
   check('jobseekers cannot read job analytics (403)', jobStatsAsJobseeker.status === 403, String(jobStatsAsJobseeker.status));
 
   // =========================================================================

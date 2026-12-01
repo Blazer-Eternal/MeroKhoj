@@ -4,14 +4,15 @@
  * Jobseeker dashboard — welcome banner, stat cards, recommended jobs and
  * the application tracker (reference design #2).
  *
- * All numbers are derived from list endpoints (the API has no stats route):
- *   - applications → GET /applications/mine
- *   - saved jobs   → GET /saved-jobs
- *   - alerts       → GET /job-alerts
- *   - notifications→ GET /notifications/unread-count
- *   - recommended  → GET /jobs/recommended (ranked by profile fit, applied
- *                    jobs excluded; falls back to the published board if the
- *                    endpoint errors)
+ * One aggregate call carries the counters and profile progress:
+ *   - counters/profile → GET /dashboard/jobseeker (single round trip)
+ * The applications list stays separate because the tracker needs the full
+ * status breakdown, and the ranked feed stays separate because the
+ * aggregate's job list is just "latest published", not profile-fit ranked:
+ *   - applications     → GET /applications/mine
+ *   - recommended      → GET /jobs/recommended (ranked by profile fit,
+ *                        applied jobs excluded; falls back to the published
+ *                        board if the endpoint errors)
  */
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -23,7 +24,7 @@ import { Spinner, StatusBadge, EmptyState } from '@/components/ui';
 import { NavIcon } from '@/components/ui/icons';
 import { displayName, formatDate, timeAgo } from '@/utils/format';
 import { ApplicationStatus } from '@/enums';
-import type { Application, Job, JobAlert } from '@/types';
+import type { Application, Job, JobseekerDashboard } from '@/types';
 
 const STATUSES_IN_TRACKER: ApplicationStatus[] = [
   ApplicationStatus.APPLIED,
@@ -33,10 +34,6 @@ const STATUSES_IN_TRACKER: ApplicationStatus[] = [
   ApplicationStatus.SELECTED,
   ApplicationStatus.HIRED,
 ];
-
-interface UnreadCount {
-  unread_count: number;
-}
 
 function StatCard({
   label,
@@ -141,12 +138,6 @@ export default function JobseekerDashboardPage() {
   const applications = useApiList<Application>(endpoints.applications.mine, {
     query: { perPage: 100 },
   });
-  const saved = useApiList<{ id: string; job?: Job }>(endpoints.savedJobs.list, {
-    query: { perPage: 100 },
-  });
-  const alerts = useApiList<JobAlert>(endpoints.jobAlerts.list, {
-    query: { perPage: 100 },
-  });
   const recommended = useApiList<Job>(endpoints.jobs.recommended, {
     query: { perPage: 6 },
   });
@@ -156,12 +147,20 @@ export default function JobseekerDashboardPage() {
   });
   const jobs = recommended.error ? board : recommended;
 
-  // Unread notifications — separate tiny fetch (count endpoint).
-  const [unread, setUnread] = useState<number | null>(null);
+  // Counters + profile progress — one aggregate round trip.
+  const [dash, setDash] = useState<JobseekerDashboard | null>(null);
   useEffect(() => {
-    void apiGet<UnreadCount>(endpoints.notifications.unreadCount)
-      .then((r) => setUnread(r.unread_count))
-      .catch(() => setUnread(null));
+    let cancelled = false;
+    void apiGet<{ dashboard: JobseekerDashboard }>(endpoints.dashboard.jobseeker)
+      .then((r) => {
+        if (!cancelled) setDash(r.dashboard);
+      })
+      .catch(() => {
+        // Counters degrade to "—" ; the rest of the page still works.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const tracker = useMemo(() => {
@@ -179,8 +178,7 @@ export default function JobseekerDashboardPage() {
   const firstName = user ? displayName(user).split(' ')[0] : 'there';
   const today = formatDate(new Date());
 
-  const loading =
-    applications.loading || saved.loading || alerts.loading || jobs.loading;
+  const loading = applications.loading || jobs.loading || dash === null;
 
   return (
     <div className="space-y-6">
@@ -208,11 +206,11 @@ export default function JobseekerDashboardPage() {
               <span className="font-bold text-white">{activeCount} active application
               {activeCount === 1 ? '' : 's'}</span>{' '}
               and{' '}
-              <span className="font-bold text-white">{saved.data.length} saved job
-              {saved.data.length === 1 ? '' : 's'}</span>
-              {unread ? (
+              <span className="font-bold text-white">{dash?.stats.savedJobs ?? '—'} saved job
+              {(dash?.stats.savedJobs ?? 0) === 1 ? '' : 's'}</span>
+              {dash && dash.stats.unreadNotifications > 0 ? (
                 <>
-                  {' '}· <span className="font-bold text-white">{unread} unread notification{unread === 1 ? '' : 's'}</span>
+                  {' '}· <span className="font-bold text-white">{dash.stats.unreadNotifications} unread notification{dash.stats.unreadNotifications === 1 ? '' : 's'}</span>
                 </>
               ) : null}
               . Keep the search going.
@@ -250,22 +248,21 @@ export default function JobseekerDashboardPage() {
         />
         <StatCard
           label="Saved jobs"
-          value={saved.data.length}
+          value={dash ? dash.stats.savedJobs : '—'}
           icon={<NavIcon name="bookmark" className="h-5 w-5" />}
           href="/jobseeker/saved-jobs"
           index={1}
         />
         <StatCard
           label="Job alerts"
-          value={alerts.data.filter((a) => a.is_active).length}
+          value={dash ? dash.stats.activeAlerts : '—'}
           icon={<NavIcon name="bell" className="h-5 w-5" />}
           href="/jobseeker/job-alerts"
-          hint={`${alerts.data.length} total`}
           index={2}
         />
         <StatCard
           label="Unread notifications"
-          value={unread ?? '—'}
+          value={dash ? dash.stats.unreadNotifications : '—'}
           icon={<NavIcon name="speaker" className="h-5 w-5" />}
           href="/jobseeker/notifications"
           index={3}
@@ -405,7 +402,7 @@ export default function JobseekerDashboardPage() {
             )}
           </section>
 
-          {/* Profile completeness nudge */}
+          {/* Profile completeness — real completion score from the aggregate */}
           <section
             className="card lift mk-rise bg-brand-50"
             style={{ '--mk-delay': '380ms' } as React.CSSProperties}
@@ -414,21 +411,37 @@ export default function JobseekerDashboardPage() {
               <span className="text-brand-600">
                 <NavIcon name="bulb" className="h-5 w-5" />
               </span>
-              <div>
-                <p className="text-sm font-semibold text-brand-900">Stand out to employers</p>
-                <p className="mt-1 text-sm text-brand-800">
-                  Add your education, experience and a default resume. Profiles with complete
-                  details get more interviews.
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-brand-900">Stand out to employers</p>
+                  {dash && (
+                    <span className="text-sm font-extrabold text-brand-700">
+                      {dash.profile.completion}%
+                    </span>
+                  )}
+                </div>
+                {dash && (
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-brand-100">
+                    <div
+                      className="mk-bar h-2 rounded-full bg-brand-600"
+                      style={{ width: `${dash.profile.completion}%` }}
+                    />
+                  </div>
+                )}
+                <p className="mt-2 text-sm text-brand-800">
+                  {dash && dash.profile.completion >= 100
+                    ? 'Your profile is complete. Keep your resume current to stay visible.'
+                    : 'Add your education, experience and a default resume. Profiles with complete details get more interviews.'}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href="/jobseeker/education" className="btn-secondary bg-white text-xs">
-                    Education
+                    Education{dash ? ` · ${dash.profile.educations}` : ''}
                   </Link>
                   <Link href="/jobseeker/experience" className="btn-secondary bg-white text-xs">
-                    Experience
+                    Experience{dash ? ` · ${dash.profile.experiences}` : ''}
                   </Link>
                   <Link href="/jobseeker/resumes" className="btn-secondary bg-white text-xs">
-                    Resumes
+                    Resumes{dash ? ` · ${dash.profile.resumes}` : ''}
                   </Link>
                 </div>
               </div>

@@ -9,6 +9,11 @@
  *                                        location? | meeting_url?, notes? }
  *   PATCH /interviews/:id/status       { status }
  *
+ * Interview feedback (per reviewer, upsert):
+ *   GET    /interviews/:id/feedback        { feedback: [...] }
+ *   GET    /interviews/:id/feedback/mine   { feedback | null }
+ *   POST   /interviews/:id/feedback        { …scores, comments } (upsert)
+ *
  * `scheduled_at` must land on a slot with either a place or a meeting link,
  * because the backend refuses interviews with neither. The `?application=`
  * deep link from the applications page preselects the candidate.
@@ -18,7 +23,7 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useCompany } from '@/hooks/use-company';
 import { useApiList } from '@/hooks/use-api-list';
-import { apiPost, apiPatch, ApiRequestError } from '@/services/api-client';
+import { apiGet, apiPost, apiPatch, ApiRequestError } from '@/services/api-client';
 import { endpoints, withQuery } from '@/services/api-endpoints';
 import {
   Button,
@@ -35,6 +40,7 @@ import {
 import { NavIcon } from '@/components/ui/icons';
 import { InterviewStatus, InterviewType } from '@/enums';
 import { formatDate, timeAgo, humanize } from '@/utils/format';
+import type { InterviewFeedback } from '@/types';
 
 /** Interview row as the list endpoint returns it (application embedded). */
 interface InterviewRow {
@@ -124,6 +130,17 @@ function InterviewsContent() {
   const [nextStatus, setNextStatus] = useState<InterviewStatus>(InterviewStatus.CONFIRMED);
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusError, setStatusError] = useState('');
+
+  // Feedback modal — scores are 1-5 integers (empty string = not rated).
+  const EMPTY_SCORES = { communication: '', technical: '', cultural: '', overall: '' };
+  const [fbTarget, setFbTarget] = useState<InterviewRow | null>(null);
+  const [fbScores, setFbScores] = useState(EMPTY_SCORES);
+  const [fbText, setFbText] = useState({ strengths: '', weaknesses: '', comments: '', recommendation: '' });
+  const [fbExisting, setFbExisting] = useState<InterviewFeedback | null>(null);
+  const [fbAll, setFbAll] = useState<InterviewFeedback[]>([]);
+  const [fbLoading, setFbLoading] = useState(false);
+  const [fbSaving, setFbSaving] = useState(false);
+  const [fbError, setFbError] = useState('');
 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -226,6 +243,76 @@ function InterviewsContent() {
       );
     } finally {
       setStatusSaving(false);
+    }
+  };
+
+  /**
+   * Open the feedback modal: pull this reviewer's existing row (to revise)
+   * plus everyone else's feedback on the interview (read-only below).
+   */
+  const openFeedback = async (row: InterviewRow) => {
+    setFbTarget(row);
+    setFbScores(EMPTY_SCORES);
+    setFbText({ strengths: '', weaknesses: '', comments: '', recommendation: '' });
+    setFbExisting(null);
+    setFbAll([]);
+    setFbError('');
+    setFbLoading(true);
+    try {
+      const [mine, all] = await Promise.all([
+        apiGet<{ feedback: InterviewFeedback | null }>(endpoints.interviews.myFeedback(row.id)),
+        apiGet<{ feedback: InterviewFeedback[] }>(endpoints.interviews.feedback(row.id)),
+      ]);
+      setFbExisting(mine.feedback);
+      setFbAll(all.feedback);
+      if (mine.feedback) {
+        setFbScores({
+          communication: mine.feedback.communication_score?.toString() ?? '',
+          technical: mine.feedback.technical_score?.toString() ?? '',
+          cultural: mine.feedback.cultural_fit_score?.toString() ?? '',
+          overall: mine.feedback.overall_score?.toString() ?? '',
+        });
+        setFbText({
+          strengths: mine.feedback.strengths ?? '',
+          weaknesses: mine.feedback.weaknesses ?? '',
+          comments: mine.feedback.comments ?? '',
+          recommendation: mine.feedback.recommendation ?? '',
+        });
+      }
+    } catch (err) {
+      setFbError(
+        err instanceof ApiRequestError ? err.message : 'Could not load the feedback.',
+      );
+    } finally {
+      setFbLoading(false);
+    }
+  };
+
+  const submitFeedback = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!fbTarget) return;
+    const num = (v: string) => (v === '' ? null : Number(v));
+    setFbSaving(true);
+    setFbError('');
+    try {
+      await apiPost(endpoints.interviews.feedback(fbTarget.id), {
+        communication_score: num(fbScores.communication),
+        technical_score: num(fbScores.technical),
+        cultural_fit_score: num(fbScores.cultural),
+        overall_score: num(fbScores.overall),
+        strengths: fbText.strengths.trim() || null,
+        weaknesses: fbText.weaknesses.trim() || null,
+        comments: fbText.comments.trim() || null,
+        recommendation: fbText.recommendation.trim() || null,
+      });
+      setFbTarget(null);
+      setMsg({ ok: true, text: 'Feedback saved.' });
+    } catch (err) {
+      setFbError(
+        err instanceof ApiRequestError ? err.message : 'Could not save the feedback.',
+      );
+    } finally {
+      setFbSaving(false);
     }
   };
 
@@ -388,6 +475,13 @@ function InterviewsContent() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void openFeedback(row)}
+                    >
+                      Feedback
+                    </Button>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -576,6 +670,172 @@ function InterviewsContent() {
             </div>
           )}
         </form>
+      </Modal>
+
+      {/* Feedback modal — one row per reviewer, POST upserts */}
+      <Modal
+        open={fbTarget !== null}
+        title="Interview feedback"
+        onClose={() => setFbTarget(null)}
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFbTarget(null)} disabled={fbSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" form="interview-feedback-form" loading={fbSaving}>
+              Save feedback
+            </Button>
+          </>
+        }
+      >
+        {fbLoading ? (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Loading feedback…
+          </div>
+        ) : (
+          <form id="interview-feedback-form" onSubmit={submitFeedback} className="space-y-4" noValidate>
+            {fbTarget && (
+              <p className="text-sm text-slate-600">
+                <span className="font-semibold text-slate-800">
+                  {candidateName(fbTarget.application?.jobseeker ?? null)}
+                </span>{' '}
+                · {formatDate(fbTarget.scheduled_at)} ·{' '}
+                {fbExisting ? 'revising your saved feedback' : 'first feedback for this interview'}
+              </p>
+            )}
+
+            {/* Scores — 1 to 5, each optional */}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {(
+                [
+                  { key: 'communication', label: 'Communication' },
+                  { key: 'technical', label: 'Technical' },
+                  { key: 'cultural', label: 'Cultural fit' },
+                  { key: 'overall', label: 'Overall' },
+                ] as const
+              ).map((axis) => (
+                <Field key={axis.key} label={axis.label} htmlFor={`fb-${axis.key}`}>
+                  <Select
+                    id={`fb-${axis.key}`}
+                    value={fbScores[axis.key]}
+                    onChange={(e) =>
+                      setFbScores((s) => ({ ...s, [axis.key]: e.target.value }))
+                    }
+                  >
+                    <option value="">Not rated</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ))}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Strengths" htmlFor="fb-strengths">
+                <Textarea
+                  id="fb-strengths"
+                  rows={3}
+                  maxLength={5000}
+                  value={fbText.strengths}
+                  onChange={(e) => setFbText((t) => ({ ...t, strengths: e.target.value }))}
+                  placeholder="Clear communicator, solid system design"
+                />
+              </Field>
+              <Field label="Weaknesses" htmlFor="fb-weaknesses">
+                <Textarea
+                  id="fb-weaknesses"
+                  rows={3}
+                  maxLength={5000}
+                  value={fbText.weaknesses}
+                  onChange={(e) => setFbText((t) => ({ ...t, weaknesses: e.target.value }))}
+                  placeholder="Thin testing experience"
+                />
+              </Field>
+            </div>
+
+            <Field label="Comments" htmlFor="fb-comments">
+              <Textarea
+                id="fb-comments"
+                rows={3}
+                maxLength={5000}
+                value={fbText.comments}
+                onChange={(e) => setFbText((t) => ({ ...t, comments: e.target.value }))}
+                placeholder="How the conversation went overall"
+              />
+            </Field>
+
+            <Field
+              label="Recommendation"
+              hint="Hiring recommendation in your own words."
+              htmlFor="fb-recommendation"
+            >
+              <Textarea
+                id="fb-recommendation"
+                rows={2}
+                maxLength={5000}
+                value={fbText.recommendation}
+                onChange={(e) => setFbText((t) => ({ ...t, recommendation: e.target.value }))}
+                placeholder="Proceed to offer"
+              />
+            </Field>
+
+            {fbError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {fbError}
+              </div>
+            )}
+
+            {/* Other reviewers' feedback (read-only) */}
+            {fbAll.length > 0 && (
+              <div className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-sm font-semibold text-slate-800">
+                  Feedback on this interview ({fbAll.length})
+                </h3>
+                <ul className="mt-3 space-y-3">
+                  {fbAll.map((row) => (
+                    <li key={row.id} className="text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={row.id === fbExisting?.id ? 'blue' : 'slate'}>
+                          {row.id === fbExisting?.id ? 'You' : 'Panelist'}
+                        </Badge>
+                        {row.overall_score != null && (
+                          <span className="font-semibold text-slate-800">
+                            Overall {row.overall_score}/5
+                          </span>
+                        )}
+                        {row.technical_score != null && (
+                          <span className="text-xs text-slate-500">
+                            Tech {row.technical_score}/5
+                          </span>
+                        )}
+                        {row.communication_score != null && (
+                          <span className="text-xs text-slate-500">
+                            Comm {row.communication_score}/5
+                          </span>
+                        )}
+                        <span className="text-xs text-slate-400">
+                          {timeAgo(row.updated_at)}
+                        </span>
+                      </div>
+                      {row.comments && (
+                        <p className="mt-1 text-slate-600">{row.comments}</p>
+                      )}
+                      {row.recommendation && (
+                        <p className="mt-0.5 text-xs font-semibold text-brand-700">
+                          {row.recommendation}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </form>
+        )}
       </Modal>
     </div>
   );

@@ -34,10 +34,16 @@ export type NavIconName =
   | 'chat'
   | 'target'
   | 'mic'
+  | 'chart'
   | 'close'
   | 'logout';
 
 const PATHS: Record<NavIconName, ReactNode> = {
+  chart: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
