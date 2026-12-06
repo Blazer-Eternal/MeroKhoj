@@ -26,6 +26,20 @@ export function Hero3D({ children }: Hero3DProps) {
   const clickerRef = useRef<Clicker | null>(null);
   const [holding, setHolding] = useState(false);
   const [blueprint, setBlueprint] = useState(false);
+  // The fixed plate, labels and controls belong to the story: once it
+  // scrolls away they must not paint over the sections or the footer.
+  const [storyActive, setStoryActive] = useState(true);
+
+  useEffect(() => {
+    const story = storyRef.current;
+    if (!story) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => setStoryActive(entries[0]?.isIntersecting ?? true),
+      { rootMargin: '15% 0px' },
+    );
+    io.observe(story);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,13 +96,17 @@ export function Hero3D({ children }: Hero3DProps) {
         ? tone === 'racing'
           ? 'border-racing bg-racing text-white'
           : 'border-glacier bg-glacier text-midnight'
-        : 'border-glacier/40 bg-white/[0.07] text-white/90 hover:bg-white/[0.13]'
+        : 'border-glacier/40 bg-midnight/75 text-white/90 hover:bg-midnight/90 lg:bg-white/[0.07] lg:hover:bg-white/[0.13]'
     }`;
 
   return (
     <>
       {/* Fallback plate: paints before the first frame and covers no-WebGL. */}
-      <div aria-hidden className="fixed inset-0 z-0" style={{ backgroundColor: HERO_BG }} />
+      <div
+        aria-hidden
+        className={`fixed inset-0 z-0 ${storyActive ? '' : 'hidden'}`}
+        style={{ backgroundColor: HERO_BG }}
+      />
       <canvas
         ref={canvasRef}
         aria-hidden
@@ -97,7 +115,10 @@ export function Hero3D({ children }: Hero3DProps) {
 
       {/* Projected story labels — positioned by the engine, never by React.
           Blueprint swaps the value copy for the technical mm callouts. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 z-[5] hidden lg:block">
+      <div
+        aria-hidden
+        className={`pointer-events-none fixed inset-0 z-[5] hidden lg:block ${storyActive ? '' : 'invisible'}`}
+      >
         {(blueprint ? PART_META : STORY_LABELS).map((part, index) => (
           <div
             key={index}
@@ -121,7 +142,11 @@ export function Hero3D({ children }: Hero3DProps) {
       </div>
 
       {/* Scene controls */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-20 flex justify-center px-4">
+      <div
+        className={`pointer-events-none fixed inset-x-0 bottom-5 z-20 flex justify-center px-4 ${
+          storyActive ? '' : 'hidden'
+        }`}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"

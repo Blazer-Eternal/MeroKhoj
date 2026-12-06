@@ -111,7 +111,7 @@ export default async function HomePage() {
       {/* Six one-viewport beats behind the fixed compass scene. */}
       <Hero3D>
         {/* Beat 1 — the search */}
-        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-xl">
               <h1
@@ -121,7 +121,7 @@ export default async function HomePage() {
                 Find the job that fits <span className="text-glacier">your life</span>
               </h1>
               <p
-                className="mk-rise mt-4 max-w-xl text-lg leading-relaxed text-glacier/90"
+                className="mk-rise mt-3 max-w-xl text-base leading-relaxed text-glacier/90 sm:text-lg"
                 style={{ '--mk-delay': '120ms' } as React.CSSProperties}
               >
                 Search verified openings across Nepal, save the ones worth coming back to, and
@@ -131,7 +131,7 @@ export default async function HomePage() {
               <form
                 action="/jobs"
                 method="GET"
-                className="mk-rise mt-8 flex max-w-2xl flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-900/5 sm:flex-row"
+                className="mk-rise mt-6 flex max-w-2xl gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-900/5"
                 style={{ '--mk-delay': '200ms' } as React.CSSProperties}
               >
                 <input
@@ -151,14 +151,14 @@ export default async function HomePage() {
               </form>
 
               <div
-                className="mk-rise mt-5 flex flex-wrap gap-2.5"
+                className="mk-rise mt-4 flex flex-nowrap gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:pb-0 [&::-webkit-scrollbar]:hidden"
                 style={{ '--mk-delay': '280ms' } as React.CSSProperties}
               >
                 {HERO_CHIPS.map((chip) => (
                   <Link
                     key={chip.label}
                     href={chip.href}
-                    className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-glacier ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                    className="whitespace-nowrap rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-glacier ring-1 ring-white/20 transition-colors hover:bg-white/20"
                   >
                     {chip.label}
                   </Link>
@@ -169,7 +169,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 2 — the live board */}
-        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="ml-auto max-w-lg">
               <p
@@ -212,7 +212,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 3 — exploded: what the board is made of */}
-        <section className="flex h-screen flex-col justify-start overflow-hidden px-4 pt-28 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-28 sm:px-6">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-lg">
               <h2
@@ -233,7 +233,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 4 — exploded: the application pipeline */}
-        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-md">
               <h2
@@ -283,7 +283,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 5 — reassembled: live matches from the board */}
-        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="ml-auto w-full max-w-sm">
               <h2
@@ -362,7 +362,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 6 — the close */}
-        <section className="flex h-screen flex-col justify-center overflow-hidden px-4 sm:px-6">
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-xl">
               <h2

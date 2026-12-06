@@ -100,14 +100,25 @@ export function sampleCues(p: number): Shot {
   };
 }
 
-/** Mobile framing: pull back and de-offset so copy never sits on the dial. */
+/**
+ * Mobile framing: the copy column is top-anchored on small screens, so the
+ * object gets pushed into the lower third and clamped smaller: it never
+ * drifts behind the type. Horizontal offsets go to zero (copy is full width),
+ * the close-up cue is floored so a 46 mm dial can't fill a whole phone
+ * viewport, and an exploded assembly (which is much taller) is eased back up
+ * with a slightly tighter spread so it stays inside the stage between the
+ * copy and the controls.
+ */
 export function adaptForViewport(shot: Shot, width: number): Shot {
   if (width >= 1024) return shot;
   return {
     ...shot,
-    frame: shot.frame * 1.45,
-    offsetX: shot.offsetX * 0.25,
-    offsetY: shot.offsetY + 0.16,
+    frame: Math.max(shot.frame * 1.6, 150),
+    offsetX: 0,
+    offsetY: shot.offsetY + 0.33 - shot.explode * 0.06,
     polar: shot.polar * 0.9,
+    // The exploded stack is much taller than the dial: ease the spread so the
+    // whole mechanism fits the stage between copy and controls.
+    explode: shot.explode * 0.85,
   };
 }
