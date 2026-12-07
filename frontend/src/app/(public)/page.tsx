@@ -10,6 +10,8 @@ import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { LatestOpenings } from '@/components/home/LatestOpenings';
 import { Hero3D } from '@/components/hero3d/Hero3D';
 import TextType from '@/components/TextType';
+import InfiniteSpiral from '@/components/InfiniteSpiral';
+import RippleDistortion from '@/components/RippleDistortion';
 import type { Company, Job, JobCategory, Location } from '@/types';
 import { EMPLOYMENT_TYPE_LABELS } from '@/lib/constants';
 import { formatSalaryRange, timeAgo } from '@/utils/format';
@@ -22,6 +24,42 @@ const HERO_CHIPS = [
   { label: 'Jobs by Title', href: '/jobs' },
   { label: 'Jobs by Industry', href: '/job-categories#industries' },
   { label: 'Jobs by Location', href: '/job-categories#locations' },
+];
+
+/** Rotating typed lines: trending searches under the beat 1 chips. */
+const TRENDING_SEARCHES = [
+  'React developer in Kathmandu',
+  'Work from home jobs',
+  'Banking and finance roles',
+  'Medical jobs in Pokhara',
+];
+
+/** Rotating typed lines under the beat 2 counters. */
+const HIRING_NOW = [
+  'Frontend Engineer · Kathmandu',
+  'Staff Nurse · Pokhara',
+  'Data Analyst · Remote',
+  'Store Manager · Butwal',
+];
+
+/** Rotating typed lines in the ripple band. */
+const ORG_BOARD_LINES = [
+  'Frontend roles at Himalayan Digital',
+  'Nursing roles at Everest Health Network',
+  'Finance roles at Sagarmatha Finance',
+  'Field roles at Karnali Telecom',
+];
+
+/** Employer logos circling in the InfiniteSpiral band. */
+const SPIRAL_LOGOS = [
+  { src: '/logos/himalayan-digital.svg', alt: 'Himalayan Digital', label: 'Himalayan Digital', href: '/companies' },
+  { src: '/logos/everest-health-network.svg', alt: 'Everest Health Network', label: 'Everest Health Network', href: '/companies' },
+  { src: '/logos/sagarmatha-finance.svg', alt: 'Sagarmatha Finance', label: 'Sagarmatha Finance', href: '/companies' },
+  { src: '/logos/karnali-telecom.svg', alt: 'Karnali Telecom', label: 'Karnali Telecom', href: '/companies' },
+  { src: '/logos/merokhoj-labs.svg', alt: 'MeroKhoj Labs', label: 'MeroKhoj Labs', href: '/companies' },
+  { src: '/logos/annapurna-retail.svg', alt: 'Annapurna Retail', label: 'Annapurna Retail', href: '/companies' },
+  { src: '/logos/bindu-edutech.svg', alt: 'Bindu EduTech', label: 'Bindu EduTech', href: '/companies' },
+  { src: '/logos/terai-traders.svg', alt: 'Terai Traders', label: 'Terai Traders', href: '/companies' },
 ];
 
 const SearchIcon = () => (
@@ -115,7 +153,7 @@ export default async function HomePage() {
       <Hero3D>
         {/* Beat 1 — the search. pt-16 keeps the copy tight under the header
             on phones so the chip row clears the dial by 30px+. */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-16 sm:px-6 lg:justify-center lg:pt-0">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-16 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-xl">
               <h1
@@ -168,12 +206,36 @@ export default async function HomePage() {
                   </Link>
                 ))}
               </div>
+
+              {/* Trending searches, typed live. Desktop only: phones keep the
+                  validated chip-row clearance above the dial. */}
+              <div
+                className="mk-rise mt-7 hidden max-w-xl lg:block"
+                style={{ '--mk-delay': '360ms' } as React.CSSProperties}
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-glacier/80">
+                  Trending now
+                </p>
+                <TextType
+                  text={TRENDING_SEARCHES}
+                  as="p"
+                  className="mt-1.5 min-h-[1.75rem] font-display text-base font-bold text-white"
+                  typingSpeed={48}
+                  deletingSpeed={26}
+                  pauseDuration={2200}
+                  initialDelay={600}
+                  typeEffect="fade"
+                  startOnVisible
+                  cursorStyle="bar"
+                  cursorColor="#8BB9D9"
+                />
+              </div>
             </div>
           </div>
         </section>
 
         {/* Beat 2 — the live board */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="ml-auto max-w-lg">
               <p
@@ -211,12 +273,36 @@ export default async function HomePage() {
               >
                 Updated the moment employers publish, so what you see is open right now.
               </p>
+
+              {/* Hiring-now lines, typed live to fill the open space under
+                  the counters. Reserved height keeps the column still. */}
+              <div
+                className="mk-rise mt-7 max-w-md"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-glacier/80">
+                  Hiring right now
+                </p>
+                <TextType
+                  text={HIRING_NOW}
+                  as="p"
+                  className="mt-1.5 min-h-[2rem] font-display text-lg font-bold leading-snug text-white sm:text-xl"
+                  typingSpeed={46}
+                  deletingSpeed={24}
+                  pauseDuration={2200}
+                  initialDelay={500}
+                  typeEffect="blur"
+                  startOnVisible
+                  cursorStyle="bar"
+                  cursorColor="#8BB9D9"
+                />
+              </div>
             </div>
           </div>
         </section>
 
         {/* Beat 3 — exploded: what the board is made of */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-28 sm:px-6">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-28 sm:px-6">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-lg">
               <h2
@@ -291,7 +377,7 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 4 — exploded: the application pipeline */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-md">
               <h2
@@ -372,9 +458,9 @@ export default async function HomePage() {
         </section>
 
         {/* Beat 5 — reassembled: live matches from the board */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
-            <div className="ml-auto w-full max-w-sm">
+              <div className="ml-auto w-full max-w-sm">
               <h2
                 className="mk-rise font-display text-3xl font-extrabold text-white sm:text-4xl"
                 style={{ '--mk-delay': '40ms' } as React.CSSProperties}
@@ -475,12 +561,12 @@ export default async function HomePage() {
                   </div>
                 </div>
               </div>
+              </div>
             </div>
-          </div>
         </section>
 
         {/* Beat 6 — the close */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
+        <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-xl">
               <h2
@@ -548,6 +634,96 @@ export default async function HomePage() {
 
       {/* Everything below the story: opaque, above the fixed canvas. */}
       <div className="relative z-10 bg-white">
+        {/* Motion band: interactive contour ripples behind a spiraling
+            employer board. Continues the navy story into the page. */}
+        <section className="relative overflow-hidden bg-[#031A31]">
+          <div className="absolute inset-0" aria-hidden>
+            <RippleDistortion
+              src="/textures/topo-navy.png"
+              brushSize={150}
+              strength={0.16}
+              swirl={1}
+              rings={4}
+              grayscale
+              tint="#8BB9D9"
+              tintAmount={0.14}
+              quality="low"
+              trigger="hover"
+            />
+          </div>
+          <div className="absolute inset-0 bg-[#031A31]/55" aria-hidden />
+          <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-20">
+            <div className="max-w-md">
+              <p
+                className="mk-rise text-xs font-bold uppercase tracking-wider text-glacier"
+                style={{ '--mk-delay': '40ms' } as React.CSSProperties}
+              >
+                Verified employers
+              </p>
+              <h2
+                className="mk-rise mt-3 font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl"
+                style={{ '--mk-delay': '100ms' } as React.CSSProperties}
+              >
+                Spin the board. Meet the{' '}
+                <span className="text-glacier">teams hiring</span>.
+              </h2>
+              <div
+                className="mk-rise mt-5"
+                style={{ '--mk-delay': '180ms' } as React.CSSProperties}
+              >
+                <TextType
+                  text={ORG_BOARD_LINES}
+                  as="p"
+                  className="min-h-[2.75rem] font-display text-lg font-bold leading-relaxed text-white sm:text-xl"
+                  typingSpeed={46}
+                  deletingSpeed={24}
+                  pauseDuration={2400}
+                  initialDelay={500}
+                  typeEffect="blur"
+                  startOnVisible
+                  cursorStyle="bar"
+                  cursorColor="#8BB9D9"
+                />
+              </div>
+              <p
+                className="mk-rise mt-4 text-sm leading-relaxed text-glacier/85"
+                style={{ '--mk-delay': '240ms' } as React.CSSProperties}
+              >
+                Every organization on MeroKhoj is verified before its first posting.
+                Turn the board and pick a team to see what they are open to right
+                now.
+              </p>
+              <Link
+                href="/companies"
+                className="mk-rise mt-6 inline-flex rounded-lg bg-racing px-6 py-3 font-display text-sm font-bold text-white transition-colors hover:bg-racing-deep"
+                style={{ '--mk-delay': '300ms' } as React.CSSProperties}
+              >
+                Browse all companies
+              </Link>
+            </div>
+            <div
+              className="mk-rise h-[380px] sm:h-[440px]"
+              style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+            >
+              <InfiniteSpiral
+                items={SPIRAL_LOGOS}
+                animationMode="auto"
+                speed={0.45}
+                radius={170}
+                cardWidth={110}
+                cardHeight={110}
+                verticalSpacing={66}
+                perspective={1000}
+                cardsPerTurn={7}
+                centerScale={1.2}
+                edgeBlur={6}
+                cardRadius={12}
+                pauseOnHover
+              />
+            </div>
+          </div>
+        </section>
+
         {/* Top employers */}
         <TopEmployersStrip companies={companies} />
 

@@ -58,17 +58,20 @@ export const CUES: Cue[] = [
   {
     id: 'apart',
     at: 0.4,
-    shot: { frame: 240, polar: 52, azimuth: 74, offsetX: 0, offsetY: 0.04, explode: 1, timeScale: 1 },
+    // The exploded stack sits right of centre so the left copy column never
+    // collides with parts or callouts, and the right half fills with motion.
+    shot: { frame: 240, polar: 52, azimuth: 74, offsetX: 0.19, offsetY: 0.04, explode: 1, timeScale: 1 },
   },
   {
     id: 'around',
     at: 0.6,
-    shot: { frame: 210, polar: 44, azimuth: 104, offsetX: 0.1, offsetY: 0, explode: 1, timeScale: 1 },
+    shot: { frame: 210, polar: 44, azimuth: 104, offsetX: 0.17, offsetY: 0, explode: 1, timeScale: 1 },
   },
   {
     id: 'rebuild',
-    at: 0.8,
-    shot: { frame: 170, polar: 32, azimuth: 136, offsetX: -0.06, offsetY: 0, explode: 0, timeScale: 1 },
+    // Closer framing (smaller frame = bigger dial) anchored left: the dial
+    // grows into the empty left half while the copy column owns the right.
+    shot: { frame: 124, polar: 32, azimuth: 136, offsetX: -0.21, offsetY: 0, explode: 0, timeScale: 1 },
   },
   {
     id: 'outro',
