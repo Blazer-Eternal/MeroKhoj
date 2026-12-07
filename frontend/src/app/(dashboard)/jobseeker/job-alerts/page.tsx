@@ -370,7 +370,7 @@ export default function JobAlertsPage() {
           <div className="space-y-3">
             <p className="text-sm text-slate-600">
               {testMatches.length} live posting{testMatches.length === 1 ? '' : 's'} would
-              match. Nothing was sent — this is a dry run.
+              match. Nothing was sent. This is a dry run.
             </p>
             <ul className="space-y-2">
               {testMatches.map((match) => (

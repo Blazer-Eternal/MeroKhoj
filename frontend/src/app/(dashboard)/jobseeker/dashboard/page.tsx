@@ -156,7 +156,7 @@ export default function JobseekerDashboardPage() {
         if (!cancelled) setDash(r.dashboard);
       })
       .catch(() => {
-        // Counters degrade to "—" ; the rest of the page still works.
+        // Counters degrade to "–" ; the rest of the page still works.
       });
     return () => {
       cancelled = true;
@@ -206,7 +206,7 @@ export default function JobseekerDashboardPage() {
               <span className="font-bold text-white">{activeCount} active application
               {activeCount === 1 ? '' : 's'}</span>{' '}
               and{' '}
-              <span className="font-bold text-white">{dash?.stats.savedJobs ?? '—'} saved job
+              <span className="font-bold text-white">{dash?.stats.savedJobs ?? '–'} saved job
               {(dash?.stats.savedJobs ?? 0) === 1 ? '' : 's'}</span>
               {dash && dash.stats.unreadNotifications > 0 ? (
                 <>
@@ -248,21 +248,21 @@ export default function JobseekerDashboardPage() {
         />
         <StatCard
           label="Saved jobs"
-          value={dash ? dash.stats.savedJobs : '—'}
+          value={dash ? dash.stats.savedJobs : '–'}
           icon={<NavIcon name="bookmark" className="h-5 w-5" />}
           href="/jobseeker/saved-jobs"
           index={1}
         />
         <StatCard
           label="Job alerts"
-          value={dash ? dash.stats.activeAlerts : '—'}
+          value={dash ? dash.stats.activeAlerts : '–'}
           icon={<NavIcon name="bell" className="h-5 w-5" />}
           href="/jobseeker/job-alerts"
           index={2}
         />
         <StatCard
           label="Unread notifications"
-          value={dash ? dash.stats.unreadNotifications : '—'}
+          value={dash ? dash.stats.unreadNotifications : '–'}
           icon={<NavIcon name="speaker" className="h-5 w-5" />}
           href="/jobseeker/notifications"
           index={3}

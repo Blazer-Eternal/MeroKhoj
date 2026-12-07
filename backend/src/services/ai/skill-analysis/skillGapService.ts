@@ -39,7 +39,7 @@ const CRITICAL_GAP = 30;
 /** Static learning library keyed by lowercase skill-name fragment. */
 const LEARNING_TIPS: Array<{ match: RegExp; tip: string }> = [
   { match: /react|vue|angular|svelte/, tip: 'Build a small production-style app and deploy it; then study one senior codebase on GitHub.' },
-  { match: /next\.?js|nuxt|remix/, tip: 'Ship a full-stack page with SSR, data fetching and auth — the docs tutorials cover this in a weekend.' },
+  { match: /next\.?js|nuxt|remix/, tip: 'Ship a full-stack page with SSR, data fetching and auth: the docs tutorials cover this in a weekend.' },
   { match: /typescript|javascript/, tip: 'Convert an existing side project to strict TypeScript; read the handbook chapters on generics and narrowing.' },
   { match: /node|express|nest/, tip: 'Build a REST API with validation, tests and Docker; then read "Designing Data-Intensive Applications" chapters on APIs.' },
   { match: /python/, tip: 'Complete a focused track (automation or data) and solve 30-50 exercises on Exercism/LeetCode in Python.' },

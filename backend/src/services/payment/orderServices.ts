@@ -130,7 +130,7 @@ export const createOrder = async (
         order.created_by,
         NotificationType.PAYMENT_UPDATE,
         'Order confirmed',
-        `Order ${order.order_number} is confirmed — no payment required.`,
+        `Order ${order.order_number} is confirmed: no payment required.`,
         { order_id: order.id, order_number: order.order_number },
       );
       await recordAuditForUser(user, {

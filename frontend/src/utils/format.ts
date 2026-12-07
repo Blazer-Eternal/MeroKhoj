@@ -31,9 +31,9 @@ export const formatSalaryRange = (
 
 /** Human date: "Jan 5, 2026". */
 export const formatDate = (value: string | Date | null | undefined): string => {
-  if (!value) return '—';
+  if (!value) return '–';
   const date = typeof value === 'string' ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return '–';
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 

@@ -100,7 +100,7 @@ const buildWhy = (
   if (parts.length === 0) {
     parts.push(mode === 'SEMANTIC' ? 'related to your search' : 'keyword match');
   }
-  return `${parts.join(' — ')}.`;
+  return `${parts.join(', ')}.`;
 };
 
 export interface ISemanticSearchInput {

@@ -124,7 +124,7 @@ export default function SalaryInsightsPage() {
             style={{ '--mk-delay': '110ms' } as React.CSSProperties}
           >
             A range computed from every published posting on MeroKhoj, not from survey
-            guesses. Narrow the field below and the estimate follows — when a filter would
+            guesses. Narrow the field below and the estimate follows. When a filter would
             leave too few postings to be meaningful, it is dropped and we say so.
           </p>
         </div>
@@ -307,7 +307,7 @@ export default function SalaryInsightsPage() {
                   <span className="font-semibold text-slate-800">How this is calculated. </span>
                   The range comes from the salary fields on live postings. When a filter
                   would leave fewer than three postings, the estimate widens in a fixed
-                  order — drop the level, then the location, then the field — until the
+                  order: drop the level, then the location, then the field, until the
                   sample is large enough to be worth showing. The numbers move as employers
                   publish, so treat them as a floor for negotiation rather than a promise.
                 </div>

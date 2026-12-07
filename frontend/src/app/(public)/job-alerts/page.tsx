@@ -101,7 +101,7 @@ export default function JobAlertsPage() {
             style={{ '--mk-delay': '110ms' } as React.CSSProperties}
           >
             Save the search once. When an employer publishes a role that matches your
-            keywords, location and field, MeroKhoj notifies you — so the good ones reach
+            keywords, location and field, MeroKhoj notifies you, so the good ones reach
             you while they are still fresh instead of after a week of refreshing boards.
           </p>
         </div>
@@ -181,8 +181,8 @@ export default function JobAlertsPage() {
               <Link href="/jobseeker/job-alerts" className="font-semibold underline">
                 Manage them in your dashboard
               </Link>
-              . Pause one while you are on holiday, or delete it the day you sign an offer —
-              alerts never email you after that.
+              . Pause one while you are on holiday, or delete it the day you sign an offer,
+              and alerts never email you after that.
             </div>
           </div>
 

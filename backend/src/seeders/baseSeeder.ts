@@ -63,7 +63,7 @@ const SEEDED_SERVICE_PLANS = [
   {
     id: TAXONOMY_ID(401),
     name: 'Basic',
-    description: 'Free tier — try posting a single job.',
+    description: 'Free tier: try posting a single job.',
     price: 0,
     currency: 'NPR',
     duration_days: null,

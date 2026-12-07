@@ -203,7 +203,7 @@ export default function ExperiencePage() {
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
                     {humanize(exp.employment_type)} · {formatDate(exp.start_date)} –{' '}
-                    {exp.is_current ? 'Present' : exp.end_date ? formatDate(exp.end_date) : '—'}
+                    {exp.is_current ? 'Present' : exp.end_date ? formatDate(exp.end_date) : '–'}
                   </p>
                   {exp.description && (
                     <p className="mt-2 whitespace-pre-line text-sm text-slate-600">

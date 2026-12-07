@@ -133,7 +133,7 @@ export function ShareJobButton({ title, path }: { title: string; path: string })
         {copied ? 'Link copied' : 'Share job'}
       </button>
       {failed && (
-        <p className="field-error">Could not copy the link — copy it from the address bar.</p>
+        <p className="field-error">Could not copy the link. Copy it from the address bar.</p>
       )}
     </div>
   );

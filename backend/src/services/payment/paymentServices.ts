@@ -149,7 +149,7 @@ const completePayment = async (
   const order = await orderRepository.findById(payment.order_id);
   if (!order) throw AppError.notFound('Order not found');
   if (order.status === OrderStatus.CANCELLED) {
-    throw AppError.conflict('Order is cancelled — payment cannot be confirmed');
+    throw AppError.conflict('Order is cancelled, payment cannot be confirmed');
   }
 
   const sequelize = getSequelize();

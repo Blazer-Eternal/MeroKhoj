@@ -3,6 +3,8 @@ import { serverList } from '@/services/server-api';
 import { TopJobsTabs } from '@/components/home/TopJobsTabs';
 import { TopEmployersStrip } from '@/components/home/TopEmployersStrip';
 import { EverythingYouNeed } from '@/components/home/EverythingYouNeed';
+import { ProductShowcase } from '@/components/home/ProductShowcase';
+import { AppDownloadBand } from '@/components/home/AppDownloadBand';
 import { CountUp } from '@/components/home/CountUp';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { LatestOpenings } from '@/components/home/LatestOpenings';
@@ -111,8 +113,9 @@ export default async function HomePage() {
     <div className="relative overflow-x-clip">
       {/* Six one-viewport beats behind the fixed compass scene. */}
       <Hero3D>
-        {/* Beat 1 — the search */}
-        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
+        {/* Beat 1 — the search. pt-16 keeps the copy tight under the header
+            on phones so the chip row clears the dial by 30px+. */}
+        <section className="flex min-h-screen flex-col justify-start overflow-hidden px-4 pt-16 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-xl">
               <h1
@@ -262,6 +265,27 @@ export default async function HomePage() {
                   Find Your Direction. Shape Your Future.
                 </p>
               </div>
+
+              {/* SEWN entry S: the full meaning of the first letter fills the
+                  open lower-left space beside the dial. Desktop only, so phones
+                  keep the tight copy stack and its 30px dial clearance. */}
+              <div
+                className="mk-rise mt-8 hidden max-w-md items-start gap-3 lg:flex"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-display text-sm font-bold text-white ring-1 ring-white/20">
+                  S
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-glacier">
+                    Skills
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-glacier/85">
+                    Recognizing talent, identifying abilities, and discovering what
+                    individuals bring to the professional world.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -310,6 +334,37 @@ export default async function HomePage() {
                   <span className="font-bold text-glacier">Applied</span>
                   <span>Interview</span>
                   <span>Offer</span>
+                </div>
+              </div>
+
+              {/* SEWN entry E: second letter, typed live with the fade effect.
+                  The reserved height keeps the centred column still while the
+                  description types itself in. */}
+              <div
+                className="mk-rise mt-8 hidden max-w-md items-start gap-3 lg:flex"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-display text-sm font-bold text-white ring-1 ring-white/20">
+                  E
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-glacier">
+                    Empowerment
+                  </p>
+                  <div className="mt-1.5 min-h-[3.75rem]">
+                    <TextType
+                      as="p"
+                      text="Empowering individuals to pursue opportunities, develop professionally, and take control of their careers."
+                      className="text-sm leading-relaxed text-glacier/85"
+                      typingSpeed={35}
+                      initialDelay={300}
+                      typeEffect="fade"
+                      startOnVisible
+                      loop={false}
+                      cursorStyle="bar"
+                      cursorColor="#8BB9D9"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -391,6 +446,35 @@ export default async function HomePage() {
                   </div>
                 )}
               </div>
+
+              {/* SEWN entry W: third letter, typed live with the blur effect. */}
+              <div
+                className="mk-rise mt-8 hidden max-w-md items-start gap-3 lg:flex"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-display text-sm font-bold text-white ring-1 ring-white/20">
+                  W
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-glacier">
+                    Workforce
+                  </p>
+                  <div className="mt-1.5 min-h-[3.75rem]">
+                    <TextType
+                      as="p"
+                      text="Connecting talented individuals with employers and building meaningful professional relationships."
+                      className="text-sm leading-relaxed text-glacier/85"
+                      typingSpeed={35}
+                      initialDelay={300}
+                      typeEffect="blur"
+                      startOnVisible
+                      loop={false}
+                      cursorStyle="bar"
+                      cursorColor="#8BB9D9"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -427,6 +511,35 @@ export default async function HomePage() {
                 >
                   Employer login
                 </Link>
+              </div>
+
+              {/* SEWN entry N: final letter, typed live with the rise effect. */}
+              <div
+                className="mk-rise mt-8 hidden max-w-md items-start gap-3 lg:flex"
+                style={{ '--mk-delay': '280ms' } as React.CSSProperties}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-display text-sm font-bold text-white ring-1 ring-white/20">
+                  N
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-glacier">
+                    Navigation
+                  </p>
+                  <div className="mt-1.5 min-h-[3.75rem]">
+                    <TextType
+                      as="p"
+                      text="Guiding people through their career journeys toward the right opportunities and professional destinations."
+                      className="text-sm leading-relaxed text-glacier/85"
+                      typingSpeed={35}
+                      initialDelay={300}
+                      typeEffect="rise"
+                      startOnVisible
+                      loop={false}
+                      cursorStyle="bar"
+                      cursorColor="#8BB9D9"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -493,7 +606,7 @@ export default async function HomePage() {
           }
           body="Build one profile, apply with a click, and follow every application from submitted to decision. Searching, saving and applying on MeroKhoj costs nothing."
           cta={{ href: '/register', label: 'Create your free profile' }}
-          stat={{ value: '0', label: 'Fees for jobseekers — no premium tier, no paywalled listings' }}
+          stat={{ value: '0', label: 'Fees for jobseekers: no premium tier, no paywalled listings' }}
           points={[
             'One profile that carries your experience, education and skills',
             'Apply to any opening without retyping your details',
@@ -501,6 +614,9 @@ export default async function HomePage() {
             'Save the roles worth coming back to and get alerted when they change',
           ]}
         />
+
+        {/* Product showcase: laptop mockup with floating feature callouts */}
+        <ProductShowcase />
 
         {/* Employer CTA */}
         <section className="bg-brand-50">
@@ -530,6 +646,22 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* App download band: QR code, store badges, phone mockups */}
+        <AppDownloadBand
+          title={
+            <>
+              Take MeroKhoj <span className="text-brand-700">with you</span>
+            </>
+          }
+          body="Scan the code or grab the app to keep every search, alert, and application in your pocket."
+          rows={[
+            { title: 'Frontend Engineer', sub: 'Himalayan Tech · Kathmandu', chip: 'Full-time' },
+            { title: 'Product Designer', sub: 'Everest Labs · Remote', chip: 'Remote' },
+            { title: 'Data Analyst', sub: 'Kaski Analytics · Pokhara', chip: 'Full-time' },
+          ]}
+          splash="New roles matched to your profile, every morning."
+        />
 
         {failed && (
           <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">

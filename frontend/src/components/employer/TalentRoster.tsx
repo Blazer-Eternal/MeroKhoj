@@ -8,7 +8,7 @@ import Link from 'next/link';
  */
 
 const ROSTER = {
-  name: 'Backend shortlist — Q3',
+  name: 'Backend shortlist (Q3)',
   description: 'Saved from the Platform Engineer pipeline. Strong Go + Postgres, available within a month.',
   members: [
     { initials: 'AK', name: 'Aayush Karki', note: 'Excellent systems design round; wanted a hybrid week.' },
@@ -76,11 +76,11 @@ export function TalentRoster() {
           </div>
         </div>
 
-        {/* Roster mock — decorative stand-in for the dashboard view. */}
+        {/* Roster mock: decorative stand-in for the dashboard view. */}
         <div aria-hidden className="relative">
           <div
             aria-hidden
-            className="absolute -bottom-5 -right-5 -z-10 h-28 w-28 rounded-3xl bg-brand-100"
+            className="absolute -bottom-5 -right-4 -z-10 h-28 w-28 rounded-3xl bg-brand-100"
           />
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_28px_56px_-36px_rgba(15,23,42,0.45)]">
             <div className="flex items-start justify-between gap-4">

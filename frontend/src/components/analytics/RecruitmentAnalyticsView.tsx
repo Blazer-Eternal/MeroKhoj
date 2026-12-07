@@ -148,7 +148,7 @@ export function RecruitmentAnalyticsView({
         <StatCard label="Hires" value={volume.hires} hint="Reached HIRED" index={2} />
         <StatCard
           label="Time to hire"
-          value={time_to_hire.avg_days === null ? '—' : `${time_to_hire.avg_days}d`}
+          value={time_to_hire.avg_days === null ? '–' : `${time_to_hire.avg_days}d`}
           hint={
             time_to_hire.count === 0
               ? 'No completed hires yet'
@@ -167,7 +167,7 @@ export function RecruitmentAnalyticsView({
           </div>
           {volume.applications === 0 ? (
             <p className="mt-4 text-sm text-slate-500">
-              No applications yet — the funnel fills as candidates arrive.
+              No applications yet. The funnel fills as candidates arrive.
             </p>
           ) : (
             <>

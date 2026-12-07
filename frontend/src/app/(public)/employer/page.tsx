@@ -3,6 +3,8 @@ import { serverList } from '@/services/server-api';
 import { StatsBand } from '@/components/home/StatsBand';
 import { RecruitSection } from '@/components/employer/RecruitSection';
 import { EverythingYouNeed } from '@/components/home/EverythingYouNeed';
+import { HiringToolkitGrid } from '@/components/home/HiringToolkitGrid';
+import { AppDownloadBand } from '@/components/home/AppDownloadBand';
 import { EmployerLoginCard } from '@/components/home/EmployerLoginCard';
 import { Watermark } from '@/components/home/Watermark';
 import { ReachResults } from '@/components/employer/ReachResults';
@@ -205,15 +207,34 @@ export default async function EmployerZonePage() {
           'Screen every applicant in a single pipeline your team can see',
           'Schedule interviews and record feedback where the decision happens',
           'Screening questions filter unqualified applications before you read them',
-          'Your first job post is free — no card required to start',
+          'Your first job post is free, with no card required to start',
         ]}
       />
+
+      {/* Numbered hiring-tool grid */}
+      <HiringToolkitGrid />
 
       {/* Plans from the live service-plan catalogue */}
       <PricingTiers plans={plans} />
 
       {/* FAQ accordion */}
       <EmployerFaq />
+
+      {/* App download band: QR code, store badges, phone mockups */}
+      <AppDownloadBand
+        title={
+          <>
+            Hiring Does Not Stop <span className="text-brand-700">at Your Desk</span>
+          </>
+        }
+        body="Scan the code to review new applicants, move candidates between stages, and reply to interviews from your phone."
+        rows={[
+          { title: 'Aarav Sharma', sub: 'Applied · Frontend Engineer', chip: 'New' },
+          { title: 'Priya Gurung', sub: 'Interview · Product Designer', chip: 'Today' },
+          { title: 'Rohan Mehta', sub: 'Shortlisted · Data Analyst', chip: 'Round 2' },
+        ]}
+        splash="Your pipeline, ready whenever you are."
+      />
 
       {/* Closing CTA */}
       <section className="bg-brand-600">

@@ -68,7 +68,7 @@ export default function AdminAnalyticsPage() {
           Platform analytics
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Whole-board hiring activity across every company — volume, funnel, conversion,
+          Whole-board hiring activity across every company: volume, funnel, conversion,
           applicant sources and the performance table for all {analytics?.jobs.length ?? 0}{' '}
           postings.
         </p>

@@ -384,7 +384,7 @@ export default function InterviewPrepPage() {
                             .filter((q) => typeof q.score === 'number')
                             .reduce((sum, q) => sum + (q.score ?? 0), 0) / answeredCount,
                         )
-                      : '—'}
+                      : '–'}
                   </p>
                   <p className="text-xs text-slate-400">average score</p>
                 </div>

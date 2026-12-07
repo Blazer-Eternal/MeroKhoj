@@ -206,8 +206,8 @@ export default function EducationPage() {
                     <p className="text-sm text-slate-500">{edu.field_of_study}</p>
                   )}
                   <p className="mt-1 text-xs text-slate-400">
-                    {edu.start_date ? formatDate(edu.start_date) : '—'} –{' '}
-                    {edu.is_current ? 'Present' : edu.end_date ? formatDate(edu.end_date) : '—'}
+                    {edu.start_date ? formatDate(edu.start_date) : '–'} –{' '}
+                    {edu.is_current ? 'Present' : edu.end_date ? formatDate(edu.end_date) : '–'}
                     {edu.grade ? ` · Grade ${edu.grade}` : ''}
                   </p>
                   {edu.description && (

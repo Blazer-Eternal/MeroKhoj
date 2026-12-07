@@ -63,7 +63,7 @@ export default async function CompaniesPage({
             style={{ '--mk-delay': '100ms' } as React.CSSProperties}
           >
             {meta.total != null
-              ? `${meta.total} employer${meta.total === 1 ? '' : 's'} hiring on MeroKhoj — browse by name, industry, or city.`
+              ? `${meta.total} employer${meta.total === 1 ? '' : 's'} hiring on MeroKhoj: browse by name, industry, or city.`
               : 'Explore employers on MeroKhoj'}
           </p>
 

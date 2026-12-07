@@ -250,7 +250,7 @@ export default function SettingsPage() {
           <div>
             <dt className="text-slate-400">Last login</dt>
             <dd className="mt-0.5 font-medium text-slate-800">
-              {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : '—'}
+              {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : '–'}
             </dd>
           </div>
         </dl>

@@ -195,7 +195,7 @@ export const voidInvoice = async (user: IAuthUser, id: string): Promise<IInvoice
   if (!allowed.includes(InvoiceStatus.VOID)) {
     throw AppError.conflict(
       invoice.status === InvoiceStatus.PAID
-        ? 'Paid invoices cannot be voided — issue a refund instead'
+        ? 'Paid invoices cannot be voided: issue a refund instead'
         : `Cannot void an invoice in status ${invoice.status}`,
     );
   }

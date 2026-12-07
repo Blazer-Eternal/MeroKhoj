@@ -114,7 +114,7 @@ export const assertPublishAllowed = async (companyId: string): Promise<void> => 
     throw AppError.forbidden(
       entitlement.active_orders === 0
         ? 'A paid service plan is required to publish jobs'
-        : 'Job posting limit reached for your current plan — purchase more postings to continue',
+        : 'Job posting limit reached for your current plan: purchase more postings to continue',
     );
   }
 };

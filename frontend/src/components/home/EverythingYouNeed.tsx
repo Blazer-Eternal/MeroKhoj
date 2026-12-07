@@ -48,10 +48,10 @@ export function EverythingYouNeed({ title, body, cta, stat, points }: Props) {
 
         <div className="relative">
           {/* Offset colour chips give the panel physical depth without a
-              gradient or a glow — just two flat shapes sitting behind it. */}
+              gradient or a glow, just two flat shapes sitting behind it. */}
           <div
             aria-hidden
-            className="absolute -bottom-5 -right-5 -z-10 h-28 w-28 rounded-3xl bg-brand-100"
+            className="absolute -bottom-5 -right-4 -z-10 h-28 w-28 rounded-3xl bg-brand-100"
           />
           <div
             aria-hidden

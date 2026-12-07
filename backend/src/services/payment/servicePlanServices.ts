@@ -99,7 +99,7 @@ export const deletePlan = async (user: IAuthUser, id: string): Promise<void> => 
   const orderCount = await orderRepository.countByPlan(id);
   if (orderCount > 0) {
     throw AppError.conflict(
-      `Plan is referenced by ${orderCount} order(s) — deactivate it instead of deleting`,
+      `Plan is referenced by ${orderCount} order(s): deactivate it instead of deleting`,
     );
   }
 

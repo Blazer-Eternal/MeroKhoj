@@ -136,7 +136,7 @@ export default function EmployerAnalyticsPage() {
   if (!company) {
     return (
       <div className="card text-sm text-slate-500">
-        Create a company first — analytics start once your company exists.
+        Create a company first. Analytics start once your company exists.
       </div>
     );
   }
@@ -164,7 +164,7 @@ export default function EmployerAnalyticsPage() {
           Recruitment analytics
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Volume, funnel, sources and posting performance for {company.name} — derived from
+          Volume, funnel, sources and posting performance for {company.name}, derived from
           application history, so the funnel measures real stage progression.
         </p>
       </div>
@@ -259,7 +259,7 @@ export default function EmployerAnalyticsPage() {
                 </p>
                 <p className="mt-1 text-lg font-extrabold text-slate-900">
                   {jobStats.time_to_hire.avg_days === null
-                    ? '—'
+                    ? '–'
                     : `${jobStats.time_to_hire.avg_days} days avg`}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">

@@ -80,7 +80,7 @@ export default function ContactPage() {
             className="mk-rise mt-3 max-w-2xl text-lg leading-relaxed text-slate-600"
             style={{ '--mk-delay': '110ms' } as React.CSSProperties}
           >
-            Hiring questions, verification files, billing or a bug — write once and a person
+            Hiring questions, verification files, billing or a bug: write once and a person
             reads it. Every message gets a written reply, usually within one business day.
           </p>
         </div>
@@ -173,7 +173,7 @@ export default function ContactPage() {
                     onChange={set('message')}
                     placeholder={
                       chosen
-                        ? `Tell us about ${chosen.label.toLowerCase()} — include any order or company name that helps us find it fast.`
+                        ? `Tell us about ${chosen.label.toLowerCase()}: include any order or company name that helps us find it fast.`
                         : 'Tell us more… include any order, company, or job link that helps us find it fast.'
                     }
                   />
@@ -181,7 +181,7 @@ export default function ContactPage() {
                 <div className="flex flex-wrap items-center gap-4">
                   <Button type="submit">Send message</Button>
                   <p className="text-xs text-slate-400">
-                    One reply to your inbox — we do not add you to any mailing list.
+                    One reply to your inbox, and we do not add you to any mailing list.
                   </p>
                 </div>
               </form>
@@ -223,7 +223,7 @@ export default function ContactPage() {
                 <li className="flex gap-2.5">
                   <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
                   <span>
-                    Applying or saving jobs needs no ticket — use the site directly and your
+                    Applying or saving jobs needs no ticket: use the site directly and your
                     dashboard keeps the history.
                   </span>
                 </li>
@@ -237,7 +237,7 @@ export default function ContactPage() {
                 <li className="flex gap-2.5">
                   <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
                   <span>
-                    Password resets are self-serve from the login page — no waiting on a
+                    Password resets are self-serve from the login page: no waiting on a
                     reply to get back in.
                   </span>
                 </li>
