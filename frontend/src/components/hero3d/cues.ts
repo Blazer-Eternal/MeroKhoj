@@ -34,9 +34,10 @@ export interface Cue {
 export const FOV_DEG = 34;
 
 /**
- * Six beats, one per story section. Each section is exactly one viewport
- * tall with its copy centred, so section `i` is framed when progress is
- * `i / (CUES.length - 1)` — the cue list below is spaced to match.
+ * Six beats, one per story section. Each section is 85vh tall with its copy
+ * centred, so section `i` is framed when progress is (0.85 * i - 0.075) / 4.1
+ * (section centre against viewport centre over the story's scroll span).
+ * The cue list below is spaced to match.
  *
  * Azimuth climbs monotonically from +18° to +168°: the camera arcs from
  * front-right, over the top, to front-left. It never dips below the
@@ -52,23 +53,24 @@ export const CUES: Cue[] = [
   },
   {
     id: 'close',
-    at: 0.2,
+    at: 0.189,
     shot: { frame: 58, polar: 40, azimuth: 46, offsetX: -0.2, offsetY: 0, explode: 0, timeScale: 1 / 12 },
   },
   {
     id: 'apart',
-    at: 0.4,
+    at: 0.396,
     // The exploded stack sits right of centre so the left copy column never
     // collides with parts or callouts, and the right half fills with motion.
     shot: { frame: 240, polar: 52, azimuth: 74, offsetX: 0.19, offsetY: 0.04, explode: 1, timeScale: 1 },
   },
   {
     id: 'around',
-    at: 0.6,
+    at: 0.604,
     shot: { frame: 210, polar: 44, azimuth: 104, offsetX: 0.17, offsetY: 0, explode: 1, timeScale: 1 },
   },
   {
     id: 'rebuild',
+    at: 0.811,
     // Closer framing (smaller frame = bigger dial) anchored left: the dial
     // grows into the empty left half while the copy column owns the right.
     shot: { frame: 124, polar: 32, azimuth: 136, offsetX: -0.21, offsetY: 0, explode: 0, timeScale: 1 },

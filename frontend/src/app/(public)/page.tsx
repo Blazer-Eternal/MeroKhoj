@@ -460,7 +460,7 @@ export default async function HomePage() {
         {/* Beat 5 — reassembled: live matches from the board */}
         <section className="flex min-h-[85vh] flex-col justify-start overflow-hidden px-4 pt-24 sm:px-6 lg:justify-center lg:pt-0">
           <div className="mx-auto w-full max-w-7xl">
-              <div className="ml-auto w-full max-w-sm">
+            <div className="ml-auto w-full max-w-sm">
               <h2
                 className="mk-rise font-display text-3xl font-extrabold text-white sm:text-4xl"
                 style={{ '--mk-delay': '40ms' } as React.CSSProperties}
@@ -561,8 +561,8 @@ export default async function HomePage() {
                   </div>
                 </div>
               </div>
-              </div>
             </div>
+          </div>
         </section>
 
         {/* Beat 6 — the close */}
