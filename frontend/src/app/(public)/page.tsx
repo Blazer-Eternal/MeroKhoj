@@ -7,6 +7,7 @@ import { CountUp } from '@/components/home/CountUp';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { LatestOpenings } from '@/components/home/LatestOpenings';
 import { Hero3D } from '@/components/hero3d/Hero3D';
+import TextType from '@/components/TextType';
 import type { Company, Job, JobCategory, Location } from '@/types';
 import { EMPLOYMENT_TYPE_LABELS } from '@/lib/constants';
 import { formatSalaryRange, timeAgo } from '@/utils/format';
@@ -228,6 +229,39 @@ export default async function HomePage() {
                 Verified listings, one-click applications, and every detail you need before you
                 apply.
               </p>
+
+              {/* SEWN brand copy, typed live: each compass letter with its
+                  direction, then the tagline. min-height holds the two-line
+                  mobile height so cycling lines never shift the layout. */}
+              <div
+                className="mk-rise mt-8"
+                style={{ '--mk-delay': '200ms' } as React.CSSProperties}
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-glacier">
+                  Every letter points somewhere
+                </p>
+                <TextType
+                  text={[
+                    'S: Skills. South is where your strengths point.',
+                    'E: Empowerment. East is where you grow.',
+                    'W: Workforce. West is where teams are hiring.',
+                    'N: Navigation. North is the route to your offer.',
+                  ]}
+                  as="p"
+                  className="mt-2.5 min-h-[3.6rem] font-display text-lg font-bold leading-relaxed text-white sm:min-h-[1.9rem]"
+                  typingSpeed={42}
+                  deletingSpeed={22}
+                  pauseDuration={2400}
+                  initialDelay={500}
+                  typeEffect="rise"
+                  cursorStyle="bar"
+                  cursorColor="#8BB9D9"
+                  startOnVisible
+                />
+                <p className="mt-1 text-base font-semibold text-glacier">
+                  Find Your Direction. Shape Your Future.
+                </p>
+              </div>
             </div>
           </div>
         </section>
